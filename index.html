@@ -224,6 +224,11 @@
         <div class="text-[10px] text-slate-400 uppercase">Interceptors</div>
         <div id="fleetHeaderDisplay" class="font-tech text-base sm:text-lg font-bold text-sky-400">4 / 4</div>
       </div>
+      <div class="h-6 w-px bg-white/10 hidden xl:block"></div>
+      <div class="text-center hidden xl:block">
+        <div class="text-[10px] text-slate-400 uppercase">Defenses</div>
+        <div id="unlockTierDisplay" class="font-tech text-base sm:text-lg font-bold text-indigo-300">TIER 1</div>
+      </div>
     </div>
 
     <!-- Utility Controls -->
@@ -334,6 +339,12 @@
           <span>SCRAMBLE ALL INTERCEPTORS</span>
         </button>
 
+        <!-- Friendly Strike Squadron Launch Button -->
+        <button id="launchSquadBtn" class="tactical-btn w-full py-2 px-3 rounded-lg font-bold text-xs tracking-wider uppercase border border-indigo-400/60 bg-indigo-950/60 text-indigo-200 flex items-center justify-center gap-2 shadow-lg">
+          <span>⚡</span>
+          <span id="launchSquadBtnText">LAUNCH AEGIS SQUADRON (3x)</span>
+        </button>
+
         <!-- Tactical Event Drill Triggers -->
         <div class="grid grid-cols-2 gap-1.5">
           <button id="simWaveBtn" class="tactical-btn py-1.5 px-2 rounded-lg font-bold text-[10px] tracking-wider uppercase border border-rose-500/40 bg-rose-950/40 text-rose-200 flex items-center justify-center gap-1" title="Trigger Hostile Attack Squadron Wave">
@@ -353,6 +364,20 @@
             <span id="squadronCountText" class="font-bold text-sky-400">4 READY</span>
           </div>
           <div id="interceptorSlots" class="grid grid-cols-4 gap-1.5">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+
+        <!-- Score-Unlocked Defense Systems Tracker -->
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="flex justify-between items-center text-[11px] mb-1">
+            <span class="text-slate-400">SCORE DEFENSE UNLOCKS</span>
+            <span id="nextUnlockLabel" class="font-bold text-indigo-300">250 PTS -> VPR-5</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-1.5">
+            <div id="unlockProgressBar" class="h-full bg-indigo-400 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <div id="defensePerksList" class="space-y-1 text-[10px] text-slate-300">
             <!-- Populated dynamically by JS -->
           </div>
         </div>
@@ -860,11 +885,89 @@
       selectedDroneId: null,
       maxInterceptors: 4,
       interceptorCooldowns: [0, 0, 0, 0], // 0 = ready, >0 = ms remaining
+      unlockedTier: 1,
+      samBatteriesEnabled: false,
+      samCooldown: 0,
+      friendlySquadrons: [],
+      squadronCooldown: 0,
       lastSpawnTime: 0,
       lastWaveTime: performance.now(),
       lastHijackTime: performance.now(),
       lastFrameTime: performance.now()
     };
+
+    const DEFENSE_UNLOCK_TIERS = [
+      { tier: 1, minScore: 0, title: 'TIER 1: 4x VPR Hangar + AEGIS Squadron' },
+      { tier: 2, minScore: 250, title: 'TIER 2: +1 VPR-5 Interceptor Slot (5 Total)' },
+      { tier: 3, minScore: 550, title: 'TIER 3: +1 VPR-6 Slot & Rapid Squadron Rearm' },
+      { tier: 4, minScore: 950, title: 'TIER 4: Automated Core SAM Point-Defense' }
+    ];
+
+    function evaluateDefenseUnlocks() {
+      let highestTier = 1;
+      for (const item of DEFENSE_UNLOCK_TIERS) {
+        if (state.score >= item.minScore) {
+          highestTier = item.tier;
+        }
+      }
+
+      if (highestTier > state.unlockedTier) {
+        for (let t = state.unlockedTier + 1; t <= highestTier; t++) {
+          state.unlockedTier = t;
+          if (t === 2) {
+            state.maxInterceptors = 5;
+            state.interceptorCooldowns.push(0);
+            audio.playLockOn();
+            addLog(`🔓 DEFENSE UNLOCKED [250 PTS]: VPR-5 Interceptor bay online (5 slots)!`, 'success');
+          } else if (t === 3) {
+            state.maxInterceptors = 6;
+            state.interceptorCooldowns.push(0);
+            audio.playLockOn();
+            addLog(`🔓 DEFENSE UNLOCKED [550 PTS]: VPR-6 bay & accelerated AEGIS rearm active!`, 'success');
+          } else if (t === 4) {
+            state.samBatteriesEnabled = true;
+            audio.playLockOn();
+            addLog(`🔓 DEFENSE UNLOCKED [950 PTS]: Automated Core Point-Defense SAM batteries online!`, 'success');
+          }
+        }
+        updateInterceptorUI();
+      }
+
+      updateDefenseUnlockUI();
+    }
+
+    function updateDefenseUnlockUI() {
+      const tierEl = document.getElementById('unlockTierDisplay');
+      if (tierEl) tierEl.textContent = `TIER ${state.unlockedTier}`;
+
+      const nextTier = DEFENSE_UNLOCK_TIERS.find(t => t.minScore > state.score);
+      const prevTier = [...DEFENSE_UNLOCK_TIERS].reverse().find(t => t.minScore <= state.score) || DEFENSE_UNLOCK_TIERS[0];
+      const nextLabel = document.getElementById('nextUnlockLabel');
+      const barEl = document.getElementById('unlockProgressBar');
+      const perksEl = document.getElementById('defensePerksList');
+
+      if (nextLabel && barEl) {
+        if (!nextTier) {
+          nextLabel.textContent = 'MAX TIER UNLOCKED';
+          barEl.style.width = '100%';
+        } else {
+          const span = Math.max(1, nextTier.minScore - prevTier.minScore);
+          const pct = Math.min(100, Math.max(0, ((state.score - prevTier.minScore) / span) * 100));
+          nextLabel.textContent = `${nextTier.minScore} PTS -> TIER ${nextTier.tier}`;
+          barEl.style.width = `${pct}%`;
+        }
+      }
+
+      if (perksEl) {
+        perksEl.innerHTML = DEFENSE_UNLOCK_TIERS.map(item => {
+          const unlocked = state.unlockedTier >= item.tier;
+          return `<div class="flex items-center justify-between ${unlocked ? 'text-emerald-300 font-semibold' : 'text-slate-500'}">
+            <span class="truncate">${unlocked ? '✓' : '○'} ${item.title}</span>
+            <span class="ml-1 shrink-0">${item.minScore}p</span>
+          </div>`;
+        }).join('');
+      }
+    }
 
     // Normalized radar coordinates: center is (0, 0), radius is 1.0
     const AIRFIELDS = [
@@ -926,6 +1029,11 @@
         } else {
           type = 'CIVILIAN';
         }
+      }
+
+      // During an airspace lockdown ("Close the Sky"), compliant aircraft are barred from entering Sector-07
+      if (state.skyClosed && !isHostileType(type) && !formationOffset) {
+        return null;
       }
 
       // Spawn along outer perimeter (radius = 0.98)
@@ -1032,6 +1140,14 @@
       const count = 3 + Math.floor(Math.random() * 3); // 3 to 5 enemy aircraft
       const baseAngle = Math.random() * Math.PI * 2;
       const sectorDeg = Math.round(((baseAngle * 180) / Math.PI + 450) % 360);
+
+      if (state.skyClosed && Math.random() < 0.55) {
+        const refX = Math.cos(baseAngle) * 0.96;
+        const refY = Math.sin(baseAngle) * 0.96;
+        spawnFloatingAlert(refX, refY, `🛡️ LOCKDOWN PERIMETER REPELLED WAVE`, '#38bdf8');
+        addLog(`🛡️ AIRSPACE LOCKDOWN REPELLED hostile wave (${count}x) at bearing ${String(sectorDeg).padStart(3, '0')}°!`, 'success');
+        return;
+      }
 
       for (let i = 0; i < count; i++) {
         const spread = (i - (count - 1) / 2) * 0.065;
@@ -1151,6 +1267,90 @@
       audio.playScramble();
       addLog(`🚀 SCRAMBLED ${serial} -> INTERCEPT ${targetDrone.serial}`, 'info');
       updateInterceptorUI();
+      return true;
+    }
+
+    function updateSquadronButtonUI() {
+      const btn = document.getElementById('launchSquadBtn');
+      const label = document.getElementById('launchSquadBtnText');
+      if (!btn || !label) return;
+
+      if (state.friendlySquadrons.length > 0) {
+        btn.disabled = true;
+        label.textContent = 'AEGIS SQUADRON AIRBORNE';
+      } else if (state.squadronCooldown > 0) {
+        btn.disabled = true;
+        label.textContent = `SQUADRON REARMING (${(state.squadronCooldown / 1000).toFixed(1)}s)`;
+      } else {
+        btn.disabled = false;
+        label.textContent = 'LAUNCH AEGIS SQUADRON (3x)';
+      }
+    }
+
+    function launchFriendlySquadron() {
+      if (state.gameOver) return;
+      if (state.friendlySquadrons.length > 0) {
+        addLog(`AEGIS SQUADRON ALREADY ON COMBAT AIR PATROL`, 'warn');
+        return false;
+      }
+      if (state.squadronCooldown > 0) {
+        addLog(`AEGIS SQUADRON STILL REARMING (${(state.squadronCooldown / 1000).toFixed(1)}s)`, 'warn');
+        return false;
+      }
+
+      const hostiles = state.drones
+        .filter(d => isHostileType(d.type))
+        .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+
+      if (hostiles.length === 0) {
+        addLog(`NO HOSTILE CONTACTS IN SECTOR-07 FOR SQUADRON SORTIE`, 'warn');
+        return false;
+      }
+
+      const homePad = AIRFIELDS[Math.floor(Math.random() * AIRFIELDS.length)];
+      const squadId = `SQD-${nextEntityId++}`;
+      state.friendlySquadrons.push({ id: squadId, homePad });
+      state.squadronCooldown = state.unlockedTier >= 3 ? 10000 : 15000;
+
+      const baseSpeed = 0.165 * ALERT_CONFIGS[state.alertLevel].interceptorSpeedMult;
+      const offsets = [
+        { dx: 0, dy: 0, callsign: 'AEG-1' },
+        { dx: -0.035, dy: -0.025, callsign: 'AEG-2' },
+        { dx: -0.035, dy: 0.025, callsign: 'AEG-3' }
+      ];
+
+      offsets.forEach((off, idx) => {
+        const assignedTarget = hostiles[idx % hostiles.length];
+        if (assignedTarget) {
+          assignedTarget.targetedByInterceptor = true;
+        }
+        const sx = homePad.x + off.dx;
+        const sy = homePad.y + off.dy;
+        const heading = assignedTarget
+          ? Math.atan2(assignedTarget.y - sy, assignedTarget.x - sx)
+          : Math.atan2(-sy, -sx);
+
+        state.interceptors.push({
+          id: `SQJ-${nextEntityId++}`,
+          slotIndex: -1,
+          isSquadron: true,
+          squadId,
+          homePad,
+          callsign: off.callsign,
+          serial: `RDIA-MIL-${off.callsign}-SQD`,
+          x: sx,
+          y: sy,
+          speed: baseSpeed,
+          heading,
+          targetId: assignedTarget ? assignedTarget.id : null,
+          reengageTimer: 0,
+          trail: []
+        });
+      });
+
+      audio.playScramble();
+      addLog(`⚡ AEGIS STRIKE SQUADRON (3x) LAUNCHED FROM ${homePad.label} TO SWEEP HOSTILES!`, 'info');
+      updateSquadronButtonUI();
       return true;
     }
 
@@ -1342,36 +1542,19 @@
         audio.playSweepPing(state.alertLevel);
       }
 
-      // 2. Spawn Drones Periodically
-      if (performance.now() - state.lastSpawnTime > cfg.spawnInterval && state.drones.length < 18) {
-        spawnDrone();
-        state.lastSpawnTime = performance.now();
+      // 1B. Update Friendly Strike Squadron Cooldown
+      if (state.squadronCooldown > 0) {
+        state.squadronCooldown = Math.max(0, state.squadronCooldown - dtMs);
+        updateSquadronButtonUI();
+      }
+      if (state.friendlySquadrons.length > 0 && !state.drones.some(d => isHostileType(d.type))) {
+        state.friendlySquadrons = [];
+        updateSquadronButtonUI();
       }
 
-      // 2B. Random Enemy Squadron Attack Waves (every ~28-40s)
-      const waveCooldown = state.alertLevel === 'ALL_CLEAR' ? 36000 : 26000;
-      if (performance.now() - state.lastWaveTime > waveCooldown && state.drones.length < 15) {
-        if (Math.random() < 0.35) {
-          triggerEnemyWaveAttack();
-          state.lastWaveTime = performance.now();
-        } else {
-          state.lastWaveTime = performance.now() - waveCooldown + 6000;
-        }
-      }
-
-      // 2C. Random Friendly-Turned-Rogue Hijack Event (every ~22-32s)
-      if (performance.now() - state.lastHijackTime > 24000) {
-        if (Math.random() < 0.4) {
-          triggerFriendlyGoneRogue();
-          state.lastHijackTime = performance.now();
-        } else {
-          state.lastHijackTime = performance.now() - 18000;
-        }
-      }
-
-      // 3. Update Interceptor Cooldowns
+      // 2. Update Interceptor Cooldowns
       let cooldownChanged = false;
-      for (let i = 0; i < state.maxInterceptors; i++) {
+      for (let i = 0; i < state.interceptorCooldowns.length; i++) {
         if (state.interceptorCooldowns[i] > 0) {
           state.interceptorCooldowns[i] = Math.max(0, state.interceptorCooldowns[i] - dtMs);
           cooldownChanged = true;
@@ -1379,104 +1562,118 @@
       }
       if (cooldownChanged) updateInterceptorUI();
 
+      // 3. Spawn New Drones Periodically
+      const now = performance.now();
+      if (now - state.lastSpawnTime >= cfg.spawnInterval) {
+        state.lastSpawnTime = now;
+        spawnDrone();
+      }
+
+      // 3A-2. Tier 4 Automated Core SAM Point-Defense Battery
+      if (state.samBatteriesEnabled) {
+        if (state.samCooldown > 0) {
+          state.samCooldown = Math.max(0, state.samCooldown - dtMs);
+        } else {
+          const dangerHostile = state.drones.find(d => isHostileType(d.type) && Math.hypot(d.x, d.y) < 0.44);
+          if (dangerHostile) {
+            const idx = state.drones.findIndex(d => d.id === dangerHostile.id);
+            if (idx !== -1) {
+              state.samCooldown = 3600;
+              state.score += 100;
+              state.neutralizedCount += 1;
+              spawnExplosion(dangerHostile.x, dangerHostile.y, '#34d399');
+              spawnFloatingAlert(dangerHostile.x, dangerHostile.y, `🎯 CORE SAM INTERCEPT`, '#34d399');
+              audio.playInterceptExplosion();
+              addLog(`🎯 CORE POINT-DEFENSE SAM intercepted ${dangerHostile.serial} (+100 PTS)!`, 'success');
+              removeDroneAtIndex(idx);
+              updateHudStats();
+            }
+          }
+        }
+      }
+
+      // 3B. Random Enemy Squadron Attack Waves & Friendly-Gone-Rogue Events
+      if (now - state.lastWaveTime >= 16500) {
+        state.lastWaveTime = now;
+        if (Math.random() < 0.62) {
+          triggerEnemyWaveAttack();
+        }
+      }
+
+      if (now - state.lastHijackTime >= 13500) {
+        state.lastHijackTime = now;
+        if (Math.random() < 0.55) {
+          triggerFriendlyGoneRogue();
+        }
+      }
+
       // 4. Update Drones
       for (let i = state.drones.length - 1; i >= 0; i--) {
         const d = state.drones[i];
 
-        // Record trail
-        if (Math.random() < 0.45) {
-          d.trail.push({ x: d.x, y: d.y, alpha: 0.65 });
-          if (d.trail.length > 14) d.trail.shift();
-        }
-        d.trail.forEach(t => (t.alpha *= 0.95));
+        // Record motion trail
+        d.trail.push({ x: d.x, y: d.y, alpha: 0.7 });
+        if (d.trail.length > 14) d.trail.shift();
+        d.trail.forEach(pt => (pt.alpha *= 0.9));
 
-        // Check if radar sweep beam just passed over this drone
-        const droneAngle = (Math.atan2(d.y, d.x) + Math.PI * 2) % (Math.PI * 2);
-        if (Math.abs(droneAngle - state.sweepAngle) < 0.14) {
-          d.lastPingAlpha = 1.0;
-        } else {
-          d.lastPingAlpha = Math.max(0.45, d.lastPingAlpha - dt * 0.35);
-        }
-
-        // Steering Logic
         if (d.evasiveTimer > 0) {
-          d.evasiveTimer -= dtMs;
-          d.heading += Math.sin(performance.now() * 0.015) * 1.8 * dt;
-          d.vx = Math.cos(d.heading) * (d.speed * 1.35);
-          d.vy = Math.sin(d.heading) * (d.speed * 1.35);
-        } else if (d.landingPad) {
+          d.evasiveTimer = Math.max(0, d.evasiveTimer - dtMs);
+        }
+
+        if (d.landingPad && !isHostileType(d.type)) {
           const dx = d.landingPad.x - d.x;
           const dy = d.landingPad.y - d.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 0.03) {
-            // Safely landed!
-            addLog(`🛬 ${d.serial} safely landed at ${d.landingPad.label} (+25 PTS)`, 'success');
-            addScore(25);
+          if (dist < 0.045) {
+            state.score += 50;
+            addLog(`🛬 ${d.serial} safely landed at ${d.landingPad.label} (+50 PTS)`, 'success');
             removeDroneAtIndex(i);
+            updateHudStats();
             continue;
           }
           d.heading = Math.atan2(dy, dx);
-          d.vx = Math.cos(d.heading) * (d.speed * 1.25);
-          d.vy = Math.sin(d.heading) * (d.speed * 1.25);
-        } else if (d.customHeading !== null) {
+        } else if (d.customHeading !== null && d.customHeading !== undefined) {
           d.heading = d.customHeading;
-          d.vx = Math.cos(d.heading) * d.speed;
-          d.vy = Math.sin(d.heading) * d.speed;
-        } else if (isHostileType(d.type)) {
-          // Erratic slight weaving toward inner core
-          d.wobblePhase += dt * (d.type === 'ENEMY_ATTACK' ? 2.1 : 3.2);
-          const baseHdg = Math.atan2(-d.y, -d.x);
-          const weaveAmp = d.type === 'ENEMY_ATTACK' ? 0.16 : 0.32;
-          d.heading = baseHdg + Math.sin(d.wobblePhase) * weaveAmp;
-          d.vx = Math.cos(d.heading) * d.speed;
-          d.vy = Math.sin(d.heading) * d.speed;
+        } else if (d.evasiveTimer <= 0 && !isHostileType(d.type)) {
+          d.wobblePhase += dt * 1.4;
+          d.heading += Math.sin(d.wobblePhase) * 0.12 * dt;
         }
 
+        d.vx = Math.cos(d.heading) * d.speed;
+        d.vy = Math.sin(d.heading) * d.speed;
         d.x += d.vx * dt;
         d.y += d.vy * dt;
 
-        const distFromCenter = Math.hypot(d.x, d.y);
-
-        // Check Hostile / Rogue Core Breach
-        if (isHostileType(d.type) && distFromCenter <= CORE_RADIUS) {
-          addLog(`💥 BREACH! ${d.serial} penetrated Restricted Core! (-25% INTEGRITY)`, 'danger');
+        // Check Restricted Core Breach for Rogue / Enemy Attack aircraft
+        const distFromCore = Math.hypot(d.x, d.y);
+        if (isHostileType(d.type) && distFromCore <= CORE_RADIUS) {
+          const damage = d.type === 'ENEMY_ATTACK' ? 22 : 16;
+          state.integrity = Math.max(0, state.integrity - damage);
+          spawnExplosion(d.x, d.y, '#ff2a2a');
           audio.playInterceptExplosion();
-          spawnExplosion(d.x, d.y, '#ef4444');
-          modifyIntegrity(-25);
+          addLog(`💥 CORE BREACH by ${d.serial}! Airspace Integrity -${damage}%`, 'danger');
           removeDroneAtIndex(i);
+          updateHudStats();
+
+          if (state.integrity <= 0 && !state.gameOver) {
+            triggerGameOver();
+            return;
+          }
           continue;
         }
 
-        // Remove compliant drones that safely exit radar perimeter
-        if (!isHostileType(d.type) && distFromCenter > 1.08) {
-          addScore(10);
+        // Remove drones that exit outer radar boundary (radius > 1.12)
+        if (Math.hypot(d.x, d.y) > 1.12) {
+          if (!isHostileType(d.type)) {
+            state.score += 15;
+            updateHudStats();
+          }
           removeDroneAtIndex(i);
         }
       }
 
-      // 4B. Run CPA Collision Trajectory Check & Handle Mid-Air Collisions
+      // 4B. Detect Closest-Point-of-Approach Collision Trajectories
       detectCollisionTrajectories();
-      const crashedIds = new Set();
-      for (const pair of state.collisionPairs) {
-        if (pair.impactNow && !crashedIds.has(pair.a.id) && !crashedIds.has(pair.b.id)) {
-          crashedIds.add(pair.a.id);
-          crashedIds.add(pair.b.id);
-          spawnExplosion(pair.ix, pair.iy, '#f97316');
-          spawnFloatingAlert(pair.ix, pair.iy, '💥 MID-AIR COLLISION', '#ff4d4d');
-          audio.playInterceptExplosion();
-          addLog(`💥 MID-AIR COLLISION: ${pair.a.serial} & ${pair.b.serial} collided in Sector-07! (-15% INTEGRITY)`, 'danger');
-          modifyIntegrity(-15);
-          addScore(-50);
-        }
-      }
-      if (crashedIds.size > 0) {
-        for (let i = state.drones.length - 1; i >= 0; i--) {
-          if (crashedIds.has(state.drones[i].id)) {
-            removeDroneAtIndex(i);
-          }
-        }
-        detectCollisionTrajectories();
-      }
 
       // 5. Update Military Interceptors
       for (let i = state.interceptors.length - 1; i >= 0; i--) {
@@ -1485,16 +1682,37 @@
         if (intc.trail.length > 18) intc.trail.shift();
         intc.trail.forEach(t => (t.alpha *= 0.92));
 
-        const target = state.drones.find(d => d.id === intc.targetId);
+        let target = state.drones.find(d => d.id === intc.targetId);
+
+        // Squadron wingmen automatically acquire the next nearest hostile target if their primary target is neutralized!
+        if (!target && intc.isSquadron) {
+          const nextHostile = state.drones
+            .filter(d => isHostileType(d.type))
+            .sort((a, b) => Math.hypot(a.x - intc.x, a.y - intc.y) - Math.hypot(b.x - intc.x, b.y - intc.y))[0];
+          if (nextHostile) {
+            intc.targetId = nextHostile.id;
+            nextHostile.targetedByInterceptor = true;
+            target = nextHostile;
+          }
+        }
+
         if (!target) {
-          // Target already gone; return interceptor to base
-          const dx = -intc.x;
-          const dy = -intc.y;
+          // Target already gone; return interceptor to base (or home pad for squadron)
+          const homeX = intc.homePad ? intc.homePad.x : 0;
+          const homeY = intc.homePad ? intc.homePad.y : 0;
+          const dx = homeX - intc.x;
+          const dy = homeY - intc.y;
           const distHome = Math.hypot(dx, dy);
           if (distHome < 0.04) {
-            state.interceptorCooldowns[intc.slotIndex] = 2500;
+            if (!intc.isSquadron) {
+              state.interceptorCooldowns[intc.slotIndex] = 2500;
+              updateInterceptorUI();
+            }
             state.interceptors.splice(i, 1);
-            updateInterceptorUI();
+            if (intc.isSquadron) {
+              state.friendlySquadrons = state.friendlySquadrons.filter(s => s.id !== intc.squadId);
+              updateSquadronButtonUI();
+            }
           } else {
             intc.heading = Math.atan2(dy, dx);
             intc.x += Math.cos(intc.heading) * intc.speed * dt;
@@ -1503,134 +1721,101 @@
           continue;
         }
 
-        // If interceptor failed an earlier pass, circle briefly before re-engaging
         if (intc.reengageTimer > 0) {
-          intc.reengageTimer -= dtMs;
-          intc.heading += 3.4 * dt;
-          const circleSpeed = 0.11 * ALERT_CONFIGS[state.alertLevel].interceptorSpeedMult;
-          intc.x += Math.cos(intc.heading) * circleSpeed * dt;
-          intc.y += Math.sin(intc.heading) * circleSpeed * dt;
+          intc.reengageTimer = Math.max(0, intc.reengageTimer - dtMs);
+          // Circle wide during evasive recovery
+          intc.heading += 3.2 * dt;
+          intc.x += Math.cos(intc.heading) * intc.speed * 0.85 * dt;
+          intc.y += Math.sin(intc.heading) * intc.speed * 0.85 * dt;
           continue;
         }
 
-        // Pursue target
         const dx = target.x - intc.x;
         const dy = target.y - intc.y;
         const dist = Math.hypot(dx, dy);
         intc.heading = Math.atan2(dy, dx);
-        const currentSpeed = 0.15 * ALERT_CONFIGS[state.alertLevel].interceptorSpeedMult;
-        intc.x += Math.cos(intc.heading) * currentSpeed * dt;
-        intc.y += Math.sin(intc.heading) * currentSpeed * dt;
+        intc.x += Math.cos(intc.heading) * intc.speed * dt;
+        intc.y += Math.sin(intc.heading) * intc.speed * dt;
 
-        // Intercept Engagement Check (75% Success / 25% Failure Chance)
-        if (dist < 0.035) {
-          const interceptFailed = Math.random() < 0.25;
+        // Intercept engagement check (25% chance of intercept failure)
+        if (dist < 0.036) {
+          const interceptSucceeded = Math.random() >= 0.25;
 
-          if (interceptFailed) {
-            // 25% FAILURE: Target executes evasive maneuver & interceptor must circle back for another pass
-            intc.reengageTimer = 2200;
-            intc.heading += Math.PI * 0.65;
-            target.evasiveTimer = 1400;
-            spawnFloatingAlert(target.x, target.y, '⚠️ INTERCEPT FAILED // EVASIVE', '#f59e0b');
+          if (!interceptSucceeded) {
+            intc.reengageTimer = 1150;
+            target.evasiveTimer = 1300;
+            target.heading += (Math.random() < 0.5 ? -1 : 1) * 0.75;
+            spawnFloatingAlert(target.x, target.y, `⚠️ INTERCEPT FAILED (25%) // EVASIVE`, '#fbbf24');
             audio.playInterceptFailed();
-            addLog(`⚠️ INTERCEPT FAILED: ${target.serial} evaded ${intc.serial} (25% ECM/evasion)! Re-engaging...`, 'warn');
+            addLog(`⚠️ ${intc.serial} INTERCEPT FAILED against ${target.serial} — target executing evasive maneuver!`, 'warn');
             continue;
           }
 
-          // 75% SUCCESS: Target Neutralized
-          const wasHostile = isHostileType(target.type);
-          spawnExplosion(target.x, target.y, wasHostile ? '#38bdf8' : '#f59e0b');
+          spawnExplosion(target.x, target.y, isHostileType(target.type) ? '#38bdf8' : '#fbbf24');
           audio.playInterceptExplosion();
 
-          if (wasHostile) {
-            state.neutralizedCount++;
-            addScore(target.type === 'ENEMY_ATTACK' ? 125 : 100);
-            modifyIntegrity(4);
-            addLog(`🎯 INTERCEPT SUCCESS: ${intc.serial} neutralized ${target.serial} (+${target.type === 'ENEMY_ATTACK' ? 125 : 100} PTS)`, 'success');
+          if (isHostileType(target.type)) {
+            const pts = target.type === 'ENEMY_ATTACK' ? 150 : 100;
+            state.score += pts;
+            state.neutralizedCount += 1;
+            addLog(`🎯 ${intc.serial} NEUTRALIZED ${target.serial} (+${pts} PTS)`, 'success');
           } else {
-            // Penalty for shooting down friendly/civilian drone
-            addScore(-75);
-            modifyIntegrity(-10);
-            addLog(`⚠️ FRIENDLY FIRE INCIDENT: ${intc.serial} downed compliant ${target.serial} (-75 PTS)`, 'danger');
+            state.score = Math.max(0, state.score - 75);
+            addLog(`⚠️ ${intc.serial} INTERCEPTED COMPLIANT ${target.serial} (-75 PTS PENALTY)`, 'warn');
           }
 
           const targetIdx = state.drones.findIndex(d => d.id === target.id);
           if (targetIdx !== -1) removeDroneAtIndex(targetIdx);
+          updateHudStats();
 
-          // Interceptor enters rearm cooldown
-          state.interceptorCooldowns[intc.slotIndex] = 4500;
-          state.interceptors.splice(i, 1);
-          updateInterceptorUI();
+          if (intc.isSquadron) {
+            intc.targetId = null;
+          } else {
+            state.interceptorCooldowns[intc.slotIndex] = 4500;
+            state.interceptors.splice(i, 1);
+            updateInterceptorUI();
+          }
         }
       }
 
-      // 6. Update Explosions & Floating Tactical Callouts
+      // 6. Update Explosions & Floating Alerts
       for (let i = state.explosions.length - 1; i >= 0; i--) {
-        const exp = state.explosions[i];
-        exp.radius += dt * 0.22;
-        exp.alpha -= dt * 1.4;
-        if (exp.alpha <= 0) state.explosions.splice(i, 1);
+        const ex = state.explosions[i];
+        ex.radius += dt * 0.35;
+        ex.alpha -= dt * 1.45;
+        if (ex.alpha <= 0) state.explosions.splice(i, 1);
       }
 
       for (let i = state.floatingAlerts.length - 1; i >= 0; i--) {
         const fa = state.floatingAlerts[i];
-        fa.y -= dt * 0.03;
-        fa.alpha -= dt * 0.52;
+        fa.y -= dt * 0.045;
+        fa.alpha -= dt * 0.65;
         if (fa.alpha <= 0) state.floatingAlerts.splice(i, 1);
       }
 
-      // Update live HUD counters
-      document.getElementById('contactsDisplay').textContent = state.drones.length;
-      if (state.selectedDroneId) {
-        refreshTargetDetailsPanel();
-      }
+      updateContactsCount();
     }
 
-    function spawnFloatingAlert(x, y, text, color = '#f59e0b') {
-      state.floatingAlerts.push({ x, y, text, color, alpha: 1.0 });
-    }
-
-    function removeDroneAtIndex(idx) {
-      const removed = state.drones[idx];
-      if (removed && removed.id === state.selectedDroneId) {
+    function removeDroneAtIndex(index) {
+      const removed = state.drones[index];
+      if (!removed) return;
+      if (state.selectedDroneId === removed.id) {
         state.selectedDroneId = null;
         refreshTargetDetailsPanel();
       }
-      state.drones.splice(idx, 1);
+      if (state.hoveredDroneId === removed.id) {
+        state.hoveredDroneId = null;
+        hideHoverTooltip();
+      }
+      state.drones.splice(index, 1);
     }
 
     function spawnExplosion(x, y, color) {
-      state.explosions.push({ x, y, radius: 0.01, alpha: 1.0, color });
+      state.explosions.push({ x, y, radius: 0.015, alpha: 1.0, color });
     }
 
-    function addScore(delta) {
-      state.score = Math.max(0, state.score + delta);
-      document.getElementById('scoreDisplay').textContent = String(state.score).padStart(4, '0');
-    }
-
-    function modifyIntegrity(delta) {
-      state.integrity = Math.max(0, Math.min(100, state.integrity + delta));
-      const el = document.getElementById('integrityDisplay');
-      el.textContent = `${state.integrity}%`;
-      if (state.integrity > 60) {
-        el.className = 'font-tech text-base sm:text-lg font-bold text-emerald-400';
-      } else if (state.integrity > 30) {
-        el.className = 'font-tech text-base sm:text-lg font-bold text-amber-400';
-      } else {
-        el.className = 'font-tech text-base sm:text-lg font-bold text-red-500 animate-pulse';
-      }
-
-      if (state.integrity <= 0 && !state.gameOver) {
-        triggerGameOver();
-      }
-    }
-
-    function triggerGameOver() {
-      state.gameOver = true;
-      audio.stopSiren();
-      document.getElementById('finalScoreText').textContent = state.score;
-      document.getElementById('finalKillsText').textContent = state.neutralizedCount;
-      document.getElementById('gameOverModal').classList.remove('hidden');
+    function spawnFloatingAlert(x, y, text, color = '#fbbf24') {
+      state.floatingAlerts.push({ x, y, text, color, alpha: 1.0 });
     }
 
     // =========================================================================
@@ -1641,14 +1826,14 @@
 
     function resizeCanvas() {
       const rect = canvas.parentElement.getBoundingClientRect();
+      const size = Math.max(240, Math.floor(Math.min(rect.width, rect.height) - 12));
       const dpr = window.devicePixelRatio || 1;
-      const size = Math.floor(Math.min(rect.width, rect.height));
       canvas.width = size * dpr;
       canvas.height = size * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.style.width = `${size}px`;
+      canvas.style.height = `${size}px`;
     }
-
-    window.addEventListener('resize', resizeCanvas);
 
     function normToCanvas(nx, ny, cx, cy, maxR) {
       return {
@@ -1664,192 +1849,192 @@
       };
     }
 
-    function renderRadar() {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (!w || !h) return;
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      const full = clean.length === 3
+        ? clean.split('').map(c => c + c).join('')
+        : clean;
+      const num = parseInt(full, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
 
+    function renderRadar() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
       const cx = w / 2;
       const cy = h / 2;
-      const maxR = Math.min(cx, cy) - 18;
+      const maxR = Math.min(w, h) * 0.465;
+
       const primaryColor = ALERT_CONFIGS[state.alertLevel].primary;
 
       ctx.clearRect(0, 0, w, h);
 
-      // Background radial gradient
-      const bgGrad = ctx.createRadialGradient(cx, cy, maxR * 0.05, cx, cy, maxR);
-      bgGrad.addColorStop(0, 'rgba(12, 26, 20, 0.92)');
-      bgGrad.addColorStop(1, 'rgba(2, 6, 5, 0.98)');
-      ctx.fillStyle = bgGrad;
+      // Circular Radar Scope Clip
+      ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.clip();
 
-      // Restricted Inner Core Zone
-      ctx.fillStyle = state.alertLevel === 'TOTAL_CATASTROPHE'
-        ? 'rgba(239, 68, 68, 0.22)'
-        : 'rgba(239, 68, 68, 0.09)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, maxR * CORE_RADIUS, 0, Math.PI * 2);
-      ctx.fill();
+      // Radar Background Radial Gradient
+      const bgGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, maxR);
+      bgGrad.addColorStop(0, hexToRgba(primaryColor, 0.14));
+      bgGrad.addColorStop(0.65, 'rgba(3, 10, 8, 0.85)');
+      bgGrad.addColorStop(1, 'rgba(1, 5, 4, 0.96)');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
 
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
-      ctx.setLineDash([4, 4]);
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Concentric Range Rings (25%, 50%, 75%, 100%)
-      [0.25, 0.5, 0.75, 1.0].forEach((ratio, idx) => {
-        ctx.strokeStyle = primaryColor;
-        ctx.globalAlpha = idx === 3 ? 0.65 : 0.22;
-        ctx.lineWidth = idx === 3 ? 2 : 1;
+      // Range Rings (25%, 50%, 75%, 100%)
+      [0.25, 0.5, 0.75, 1.0].forEach((frac, idx) => {
+        ctx.strokeStyle = hexToRgba(primaryColor, idx === 3 ? 0.55 : 0.22);
+        ctx.lineWidth = idx === 3 ? 1.8 : 1;
         ctx.beginPath();
-        ctx.arc(cx, cy, maxR * ratio, 0, Math.PI * 2);
+        ctx.arc(cx, cy, maxR * frac, 0, Math.PI * 2);
         ctx.stroke();
-
-        // Range label
-        if (idx < 3) {
-          ctx.fillStyle = primaryColor;
-          ctx.font = '9px "JetBrains Mono", monospace';
-          ctx.fillText(`${(idx + 1) * 6}NM`, cx + 4, cy - maxR * ratio + 11);
-        }
       });
 
-      // Crosshairs & Azimuth Ticks
-      ctx.globalAlpha = 0.2;
-      ctx.strokeStyle = primaryColor;
+      // Crosshairs & Degree Radials
+      ctx.strokeStyle = hexToRgba(primaryColor, 0.14);
       ctx.lineWidth = 1;
       for (let deg = 0; deg < 360; deg += 30) {
         const rad = (deg * Math.PI) / 180;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(rad) * (maxR * 0.18), cy + Math.sin(rad) * (maxR * 0.18));
+        ctx.moveTo(cx, cy);
         ctx.lineTo(cx + Math.cos(rad) * maxR, cy + Math.sin(rad) * maxR);
         ctx.stroke();
       }
-      ctx.globalAlpha = 1.0;
 
-      // Rotating Radar Sweep Cone
-      const sweepSpan = 0.52;
-      const sweepGrad = ctx.createConicGradient(state.sweepAngle - sweepSpan, cx, cy);
-      sweepGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      sweepGrad.addColorStop(0.85, hexToRgba(primaryColor, 0.14));
-      sweepGrad.addColorStop(1, hexToRgba(primaryColor, 0.42));
+      // Restricted Inner Core Zone
+      const corePxR = maxR * CORE_RADIUS;
+      ctx.fillStyle = state.alertLevel === 'TOTAL_CATASTROPHE' || state.alertLevel === 'SECURITY_BREACH'
+        ? 'rgba(239, 68, 68, 0.18)'
+        : 'rgba(245, 158, 11, 0.08)';
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, corePxR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-      ctx.fillStyle = sweepGrad;
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.75)';
+      ctx.font = 'bold 9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('CORE', cx, cy + 14);
+
+      // Landing Pads (PAD-ALPHA & PAD-BRAVO)
+      AIRFIELDS.forEach(pad => {
+        const { px, py } = normToCanvas(pad.x, pad.y, cx, cy, maxR);
+        ctx.strokeStyle = state.skyClosed ? '#fbbf24' : 'rgba(52, 211, 153, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(px - 9, py - 9, 18, 18);
+        ctx.fillStyle = state.skyClosed ? '#fde68a' : 'rgba(167, 243, 208, 0.8)';
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.fillText(pad.label, px, py + 19);
+      });
+
+      // Radar Sweep Cone & Leading Beam
+      const sweepSpread = 0.52;
+      const coneGrad = ctx.createConicGradient(state.sweepAngle - sweepSpread, cx, cy);
+      coneGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      coneGrad.addColorStop(0.85, hexToRgba(primaryColor, 0.06));
+      coneGrad.addColorStop(1, hexToRgba(primaryColor, 0.28));
+
+      ctx.save();
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, maxR, state.sweepAngle - sweepSpan, state.sweepAngle);
+      ctx.arc(cx, cy, maxR, state.sweepAngle - sweepSpread, state.sweepAngle);
       ctx.closePath();
+      ctx.fillStyle = hexToRgba(primaryColor, 0.14);
       ctx.fill();
+      ctx.restore();
 
       // Leading Sweep Line
-      ctx.strokeStyle = primaryColor;
+      ctx.strokeStyle = hexToRgba(primaryColor, 0.92);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.cos(state.sweepAngle) * maxR, cy + Math.sin(state.sweepAngle) * maxR);
       ctx.stroke();
 
-      // Draw Airfield Landing Pads
-      AIRFIELDS.forEach(pad => {
-        const { px, py } = normToCanvas(pad.x, pad.y, cx, cy, maxR);
-        ctx.strokeStyle = '#34d399';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(px - 8, py - 8, 16, 16);
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
-        ctx.fillRect(px - 8, py - 8, 16, 16);
+      // Draw Projected Collision Conflict Markers & Dashed Paths
+      state.collisionPairs.forEach(pair => {
+        const pA = normToCanvas(pair.a.x, pair.a.y, cx, cy, maxR);
+        const pB = normToCanvas(pair.b.x, pair.b.y, cx, cy, maxR);
+        const pImpact = normToCanvas(pair.ix, pair.iy, cx, cy, maxR);
 
-        ctx.fillStyle = '#6ee7b7';
+        ctx.save();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pA.px, pA.py);
+        ctx.lineTo(pImpact.px, pImpact.py);
+        ctx.lineTo(pB.px, pB.py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Conflict Diamond
+        ctx.translate(pImpact.px, pImpact.py);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = '#ff2a2a';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-6, -6, 12, 12);
+        ctx.restore();
+
+        ctx.fillStyle = '#fca5a5';
         ctx.font = 'bold 9px "JetBrains Mono", monospace';
-        ctx.fillText(pad.label, px - 22, py + 19);
+        ctx.textAlign = 'center';
+        ctx.fillText('CPA CONFLICT', pImpact.px, pImpact.py - 10);
       });
-
-      // Central Command HQ Base Marker
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-      ctx.fill();
 
       // Draw Drones
       state.drones.forEach(d => {
         const { px, py } = normToCanvas(d.x, d.y, cx, cy, maxR);
+        const hostile = isHostileType(d.type);
         const isSelected = d.id === state.selectedDroneId;
         const isHovered = d.id === state.hoveredDroneId;
-        const hostile = isHostileType(d.type);
 
-        let blipColor = '#34d399'; // Civilian
-        if (d.type === 'ENEMY_ATTACK') blipColor = '#ff2a55';
-        else if (d.type === 'ROGUE') blipColor = '#ef4444';
+        let blipColor = '#34d399';
+        if (hostile) blipColor = '#ef4444';
         else if (d.type === 'VIP') blipColor = '#fbbf24';
 
-        // Phosphor Trail
+        // Motion trail
         d.trail.forEach(pt => {
           const tp = normToCanvas(pt.x, pt.y, cx, cy, maxR);
-          ctx.fillStyle = hexToRgba(blipColor, pt.alpha * 0.45);
+          ctx.fillStyle = hexToRgba(d.collisionRisk ? '#ef4444' : blipColor, pt.alpha * 0.45);
           ctx.beginPath();
           ctx.arc(tp.px, tp.py, 2, 0, Math.PI * 2);
           ctx.fill();
         });
 
-        // Heading Velocity Vector Line (Turns pulsing RED if on a collision trajectory!)
-        const vecLen = d.collisionRisk ? 32 : 18;
-        const pulseRed = 0.65 + 0.35 * Math.sin(performance.now() * 0.015);
-        ctx.strokeStyle = d.collisionRisk
-          ? `rgba(255, 28, 28, ${pulseRed})`
-          : hexToRgba(blipColor, 0.8);
-        ctx.lineWidth = d.collisionRisk ? 2.6 : 1.4;
+        // Velocity Vector Line (Turns RED when on a collision trajectory!)
+        const vecLen = d.collisionRisk ? 28 : 18;
+        const vxEnd = px + Math.cos(d.heading) * vecLen;
+        const vyEnd = py + Math.sin(d.heading) * vecLen;
+        ctx.strokeStyle = d.collisionRisk ? '#ff2424' : hexToRgba(blipColor, 0.65);
+        ctx.lineWidth = d.collisionRisk ? 2.4 : 1.3;
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.lineTo(px + Math.cos(d.heading) * vecLen, py + Math.sin(d.heading) * vecLen);
+        ctx.lineTo(vxEnd, vyEnd);
         ctx.stroke();
 
-        // Extra pulsing red ring around drones with collision risk
-        if (d.collisionRisk) {
-          ctx.strokeStyle = `rgba(255, 32, 32, ${pulseRed})`;
-          ctx.lineWidth = 1.6;
+        // Selection / Hover Lock Ring
+        if (isSelected || isHovered || d.collisionRisk) {
+          ctx.strokeStyle = d.collisionRisk ? '#ff2424' : (isSelected ? '#ffffff' : blipColor);
+          ctx.lineWidth = isSelected ? 2 : 1.3;
           ctx.beginPath();
-          ctx.arc(px, py, 11, 0, Math.PI * 2);
+          ctx.arc(px, py, isSelected ? 12 : 9.5, 0, Math.PI * 2);
           ctx.stroke();
         }
 
-        // Selection / Hover Reticle
-        if (isSelected || isHovered) {
-          ctx.strokeStyle = isSelected ? '#ffffff' : blipColor;
-          ctx.lineWidth = isSelected ? 2 : 1.3;
-          const rSize = isSelected ? 13 : 10;
-          ctx.strokeRect(px - rSize, py - rSize, rSize * 2, rSize * 2);
-
-          if (isSelected && d.landingPad) {
-            const lp = normToCanvas(d.landingPad.x, d.landingPad.y, cx, cy, maxR);
-            ctx.setLineDash([3, 3]);
-            ctx.strokeStyle = '#fbbf24';
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.lineTo(lp.px, lp.py);
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
-        }
-
-        // Blip Symbol
+        // Blip Shape
         ctx.fillStyle = blipColor;
-        ctx.globalAlpha = d.lastPingAlpha;
-        if (d.type === 'ENEMY_ATTACK') {
-          // Sharp chevron / arrow for enemy attack aircraft
-          ctx.save();
-          ctx.translate(px, py);
-          ctx.rotate(d.heading);
-          ctx.beginPath();
-          ctx.moveTo(7, 0);
-          ctx.lineTo(-5, -5);
-          ctx.lineTo(-2.5, 0);
-          ctx.lineTo(-5, 5);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        } else if (hostile) {
-          // Diamond shape for rogue / hijacked
+        if (hostile) {
           ctx.save();
           ctx.translate(px, py);
           ctx.rotate(Math.PI / 4);
@@ -1857,60 +2042,30 @@
           ctx.restore();
         } else {
           ctx.beginPath();
-          ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+          ctx.arc(px, py, d.type === 'VIP' ? 5 : 4.2, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.globalAlpha = 1.0;
 
-        // Compact RDIA Tag beside blip
-        ctx.fillStyle = d.collisionRisk
-          ? '#ff4d4d'
-          : isSelected
-            ? '#ffffff'
-            : hexToRgba(blipColor, 0.9);
+        // Compact Label on Radar
+        ctx.fillStyle = d.collisionRisk ? '#fca5a5' : (hostile ? '#fca5a5' : 'rgba(209, 250, 229, 0.85)');
         ctx.font = '9px "JetBrains Mono", monospace';
-        const shortId = d.serial.replace('RDIA-', '');
-        ctx.fillText(shortId, px + 8, py - 4);
-        ctx.fillStyle = d.collisionRisk ? '#fca5a5' : 'rgba(203, 213, 225, 0.65)';
-        ctx.fillText(d.collisionRisk ? 'COLLISION!' : `${Math.round(d.altitude / 100)}FL`, px + 8, py + 6);
+        ctx.textAlign = 'left';
+        const shortTag = d.serial.split('-').slice(1, 3).join('-');
+        ctx.fillText(shortTag, px + 8, py - 3);
       });
 
-      // Draw Projected Collision Conflict Lines & Impact Diamonds
-      state.collisionPairs.forEach(pair => {
-        const pa = normToCanvas(pair.a.x, pair.a.y, cx, cy, maxR);
-        const pb = normToCanvas(pair.b.x, pair.b.y, cx, cy, maxR);
-        const pi = normToCanvas(pair.ix, pair.iy, cx, cy, maxR);
-
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255, 36, 36, 0.75)';
-        ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(pa.px, pa.py);
-        ctx.lineTo(pi.px, pi.py);
-        ctx.lineTo(pb.px, pb.py);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Projected Impact Diamond Marker
-        ctx.translate(pi.px, pi.py);
-        ctx.rotate(Math.PI / 4);
-        ctx.strokeStyle = '#ff2424';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(-5, -5, 10, 10);
-        ctx.restore();
-      });
-
-      // Draw Military Interceptors
+      // Draw Military Interceptors & Friendly Strike Squadrons
       state.interceptors.forEach(intc => {
         const { px, py } = normToCanvas(intc.x, intc.y, cx, cy, maxR);
+        const jetColor = intc.isSquadron ? '#818cf8' : '#38bdf8';
+        const labelColor = intc.isSquadron ? '#c7d2fe' : '#7dd3fc';
 
         // Jet trail
         intc.trail.forEach(pt => {
           const tp = normToCanvas(pt.x, pt.y, cx, cy, maxR);
-          ctx.fillStyle = `rgba(56, 189, 248, ${pt.alpha * 0.5})`;
+          ctx.fillStyle = hexToRgba(jetColor, pt.alpha * 0.55);
           ctx.beginPath();
-          ctx.arc(tp.px, tp.py, 2.2, 0, Math.PI * 2);
+          ctx.arc(tp.px, tp.py, intc.isSquadron ? 2.5 : 2.2, 0, Math.PI * 2);
           ctx.fill();
         });
 
@@ -1918,7 +2073,7 @@
         const target = state.drones.find(d => d.id === intc.targetId);
         if (target) {
           const tp = normToCanvas(target.x, target.y, cx, cy, maxR);
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.strokeStyle = hexToRgba(jetColor, 0.45);
           ctx.setLineDash([4, 4]);
           ctx.beginPath();
           ctx.moveTo(px, py);
@@ -1931,9 +2086,9 @@
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(intc.heading);
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = jetColor;
         ctx.beginPath();
-        ctx.moveTo(8, 0);
+        ctx.moveTo(intc.isSquadron ? 9 : 8, 0);
         ctx.lineTo(-6, -5);
         ctx.lineTo(-4, 0);
         ctx.lineTo(-6, 5);
@@ -1941,221 +2096,148 @@
         ctx.fill();
         ctx.restore();
 
-        ctx.fillStyle = '#7dd3fc';
+        ctx.fillStyle = labelColor;
         ctx.font = 'bold 9px "JetBrains Mono", monospace';
-        ctx.fillText(`VPR-0${intc.slotIndex + 1}`, px + 8, py + 3);
+        ctx.textAlign = 'left';
+        ctx.fillText(intc.callsign || `VPR-0${intc.slotIndex + 1}`, px + 8, py + 3);
       });
 
-      // Draw Intercept Explosions
-      state.explosions.forEach(exp => {
-        const { px, py } = normToCanvas(exp.x, exp.y, cx, cy, maxR);
-        ctx.strokeStyle = hexToRgba(exp.color, exp.alpha);
+      // Draw Formation Tether Lines between Active Squadron Wingmen
+      const activeSquadJets = state.interceptors.filter(i => i.isSquadron);
+      if (activeSquadJets.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        activeSquadJets.forEach((jet, idx) => {
+          const jp = normToCanvas(jet.x, jet.y, cx, cy, maxR);
+          if (idx === 0) ctx.moveTo(jp.px, jp.py);
+          else ctx.lineTo(jp.px, jp.py);
+        });
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw Explosions
+      state.explosions.forEach(ex => {
+        const { px, py } = normToCanvas(ex.x, ex.y, cx, cy, maxR);
+        ctx.strokeStyle = hexToRgba(ex.color, Math.max(0, ex.alpha));
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(px, py, exp.radius * maxR, 0, Math.PI * 2);
+        ctx.arc(px, py, ex.radius * maxR, 0, Math.PI * 2);
         ctx.stroke();
       });
 
-      // Draw Floating Tactical Callouts (e.g., INTERCEPT FAILED, HOSTILE SQUADRON)
+      // Draw Floating Tactical Callouts
       state.floatingAlerts.forEach(fa => {
         const { px, py } = normToCanvas(fa.x, fa.y, cx, cy, maxR);
-        ctx.save();
+        ctx.fillStyle = hexToRgba(fa.color, Math.max(0, fa.alpha));
         ctx.font = 'bold 10px "JetBrains Mono", monospace';
-        const metrics = ctx.measureText(fa.text);
-        const padX = 6;
-        const boxW = metrics.width + padX * 2;
-        const clampedX = Math.min(w - boxW / 2 - 6, Math.max(boxW / 2 + 6, px));
-
-        ctx.globalAlpha = Math.max(0, fa.alpha);
-        ctx.fillStyle = 'rgba(5, 8, 10, 0.88)';
-        ctx.fillRect(clampedX - boxW / 2, py - 18, boxW, 16);
-        ctx.strokeStyle = fa.color;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(clampedX - boxW / 2, py - 18, boxW, 16);
-
-        ctx.fillStyle = fa.color;
         ctx.textAlign = 'center';
-        ctx.fillText(fa.text, clampedX, py - 7);
-        ctx.restore();
+        ctx.fillText(fa.text, px, py);
       });
-    }
 
-    function hexToRgba(hex, alpha) {
-      const clean = hex.replace('#', '');
-      const bigint = parseInt(clean, 16);
-      const r = (bigint >> 16) & 255;
-      const g = (bigint >> 8) & 255;
-      const b = bigint & 255;
-      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      ctx.restore();
+
+      // Outer Radar Bezel Ring
+      ctx.strokeStyle = hexToRgba(primaryColor, 0.75);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     // =========================================================================
-    // 8. CANVAS HOVER & CLICK INTERACTION (RDIA SCANNING & TARGET LOCK)
+    // 8. UI SYNCHRONIZATION, HOVER TOOLTIP & LOGGING
     // =========================================================================
-    function findDroneAtPointer(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
-      const px = clientX - rect.left;
-      const py = clientY - rect.top;
-      const cx = rect.width / 2;
-      const cy = rect.height / 2;
-      const maxR = Math.min(cx, cy) - 18;
+    const hoverTooltip = document.getElementById('hoverTooltip');
 
-      const { nx, ny } = canvasToNorm(px, py, cx, cy, maxR);
-      let closest = null;
-      let minDist = 0.065; // Generous hit radius for mouse & touch
+    function showHoverTooltip(drone, clientX, clientY) {
+      const wrapperRect = document.getElementById('radarWrapper').getBoundingClientRect();
+      const relX = clientX - wrapperRect.left;
+      const relY = clientY - wrapperRect.top;
 
-      for (const d of state.drones) {
-        const dist = Math.hypot(d.x - nx, d.y - ny);
-        if (dist < minDist) {
-          minDist = dist;
-          closest = d;
-        }
-      }
-      return { drone: closest, px, py, rect };
-    }
+      document.getElementById('ttSerial').textContent = drone.serial;
+      document.getElementById('ttClass').textContent = isHostileType(drone.type) ? 'HOSTILE' : drone.type;
+      document.getElementById('ttAlt').textContent = `${drone.altitude.toLocaleString()}ft`;
+      document.getElementById('ttSpd').textContent = `${Math.round(drone.speed * 1450)}kt`;
+      const deg = Math.round(((drone.heading * 180) / Math.PI + 450) % 360);
+      document.getElementById('ttHdg').textContent = `${String(deg).padStart(3, '0')}°`;
 
-    canvas.addEventListener('mousemove', (e) => {
-      const { drone, px, py, rect } = findDroneAtPointer(e.clientX, e.clientY);
-      const tooltip = document.getElementById('hoverTooltip');
-
-      if (drone) {
-        state.hoveredDroneId = drone.id;
-        canvas.style.cursor = 'pointer';
-
-        const hostile = isHostileType(drone.type);
-        document.getElementById('ttSerial').textContent = drone.serial;
-        document.getElementById('ttSerial').className =
-          hostile
-            ? 'font-bold tracking-wider text-red-400'
-            : drone.type === 'VIP'
-              ? 'font-bold tracking-wider text-amber-300'
-              : 'font-bold tracking-wider text-emerald-300';
-
-        document.getElementById('ttClass').textContent = drone.type === 'ENEMY_ATTACK' ? 'ENEMY' : drone.type;
-        document.getElementById('ttAlt').textContent = `${drone.altitude.toLocaleString()}ft`;
-        document.getElementById('ttSpd').textContent = `${Math.round(drone.speed * 1800)}kt`;
-        const deg = Math.round(((drone.heading * 180) / Math.PI + 450) % 360);
-        document.getElementById('ttHdg').textContent = `${String(deg).padStart(3, '0')}°`;
-        document.getElementById('ttStat').textContent = drone.collisionRisk ? 'COLLISION!' : hostile ? 'HOSTILE' : 'VALID';
-        document.getElementById('ttStat').className = (drone.collisionRisk || hostile) ? 'text-red-400' : 'text-emerald-400';
-
-        // Keep tooltip inside wrapper bounds
-        const leftPos = Math.min(rect.width - 195, Math.max(10, px + 14));
-        const topPos = Math.min(rect.height - 85, Math.max(10, py - 14));
-        tooltip.style.left = `${leftPos}px`;
-        tooltip.style.top = `${topPos}px`;
-        tooltip.classList.remove('hidden');
+      const statEl = document.getElementById('ttStat');
+      if (drone.collisionRisk) {
+        statEl.textContent = 'CPA CONFLICT';
+        statEl.className = 'text-red-400 font-bold';
+      } else if (isHostileType(drone.type)) {
+        statEl.textContent = 'ROGUE/HOSTILE';
+        statEl.className = 'text-red-400 font-bold';
       } else {
-        state.hoveredDroneId = null;
-        canvas.style.cursor = 'crosshair';
-        tooltip.classList.add('hidden');
+        statEl.textContent = 'VERIFIED';
+        statEl.className = 'text-emerald-400 font-bold';
       }
-    });
 
-    canvas.addEventListener('mouseleave', () => {
-      state.hoveredDroneId = null;
-      document.getElementById('hoverTooltip').classList.add('hidden');
-    });
-
-    canvas.addEventListener('click', (e) => {
-      // Shift+Click assigns a custom heading vector to the currently locked compliant drone
-      if (e.shiftKey && state.selectedDroneId) {
-        assignCustomVectorAtPointer(e.clientX, e.clientY);
-        return;
-      }
-      const { drone } = findDroneAtPointer(e.clientX, e.clientY);
-      if (drone) {
-        state.selectedDroneId = drone.id;
-        audio.playLockOn();
-        addLog(`🔒 LOCKED ON: ${drone.serial} [${drone.type}]`, 'info');
-        refreshTargetDetailsPanel();
-      }
-    });
-
-    canvas.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      if (state.selectedDroneId) {
-        assignCustomVectorAtPointer(e.clientX, e.clientY);
-      }
-    });
-
-    function assignCustomVectorAtPointer(clientX, clientY) {
-      const drone = state.drones.find(d => d.id === state.selectedDroneId);
-      if (!drone) return;
-      if (isHostileType(drone.type)) {
-        addLog(`❌ ${drone.serial} IGNORED MANUAL VECTOR COMMAND (HOSTILE)`, 'danger');
-        audio.playTone(220, 'sawtooth', 0.16, 0.08);
-        return;
-      }
-      const rect = canvas.getBoundingClientRect();
-      const cx = rect.width / 2;
-      const cy = rect.height / 2;
-      const maxR = Math.min(cx, cy) - 18;
-      const { nx, ny } = canvasToNorm(clientX - rect.left, clientY - rect.top, cx, cy, maxR);
-
-      const newHeading = Math.atan2(ny - drone.y, nx - drone.x);
-      drone.customHeading = newHeading;
-      drone.landingPad = null;
-      drone.heading = newHeading;
-      drone.vx = Math.cos(newHeading) * drone.speed;
-      drone.vy = Math.sin(newHeading) * drone.speed;
-      const deg = Math.round(((newHeading * 180) / Math.PI + 450) % 360);
-      drone.directive = `VECTOR ${String(deg).padStart(3, '0')}°`;
-
-      audio.playTone(840, 'sine', 0.09, 0.07, 1040);
-      addLog(`🧭 RE-VECTORED ${drone.serial} -> HEADING ${String(deg).padStart(3, '0')}°`, 'success');
-      refreshTargetDetailsPanel();
+      const leftPos = Math.min(wrapperRect.width - 195, Math.max(10, relX + 14));
+      const topPos = Math.min(wrapperRect.height - 95, Math.max(10, relY - 12));
+      hoverTooltip.style.left = `${leftPos}px`;
+      hoverTooltip.style.top = `${topPos}px`;
+      hoverTooltip.classList.remove('hidden');
     }
 
-    // =========================================================================
-    // 9. UI UPDATERS & EVENT WIRING
-    // =========================================================================
+    function hideHoverTooltip() {
+      hoverTooltip.classList.add('hidden');
+    }
+
     function refreshTargetDetailsPanel() {
       const noTarget = document.getElementById('noTargetState');
-      const details = document.getElementById('targetDetailsPanel');
+      const detailsPanel = document.getElementById('targetDetailsPanel');
       const clearBtn = document.getElementById('clearLockBtn');
 
       const drone = state.drones.find(d => d.id === state.selectedDroneId);
       if (!drone) {
         noTarget.classList.remove('hidden');
-        details.classList.add('hidden');
+        detailsPanel.classList.add('hidden');
         clearBtn.classList.add('hidden');
         return;
       }
 
       noTarget.classList.add('hidden');
-      details.classList.remove('hidden');
+      detailsPanel.classList.remove('hidden');
       clearBtn.classList.remove('hidden');
 
       const hostile = isHostileType(drone.type);
       const serialEl = document.getElementById('detailSerial');
       serialEl.textContent = drone.serial;
-      serialEl.className =
-        hostile
-          ? 'font-tech text-base sm:text-lg font-bold tracking-wider text-red-400 select-all'
-          : drone.type === 'VIP'
-            ? 'font-tech text-base sm:text-lg font-bold tracking-wider text-amber-300 select-all'
-            : 'font-tech text-base sm:text-lg font-bold tracking-wider text-emerald-300 select-all';
+      serialEl.className = `font-tech text-base sm:text-lg font-bold tracking-wider select-all ${
+        hostile ? 'text-red-400' : (drone.type === 'VIP' ? 'text-amber-300' : 'text-emerald-300')
+      }`;
 
       const typeBadge = document.getElementById('detailTypeBadge');
-      typeBadge.textContent =
-        drone.type === 'ENEMY_ATTACK'
-          ? 'ENEMY ATTACK AIRCRAFT'
-          : drone.type === 'ROGUE'
-            ? 'UNREGISTERED / ROGUE'
-            : drone.type === 'VIP'
-              ? 'VIP / EMERGENCY'
-              : 'COMMERCIAL UAV';
+      typeBadge.textContent = drone.type === 'ENEMY_ATTACK' ? 'ENEMY STRIKE UAV' : (drone.type === 'ROGUE' ? 'ROGUE / UNREGISTERED' : `${drone.type} UAV`);
+      typeBadge.className = `px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+        hostile
+          ? 'bg-red-950 text-red-300 border-red-500/50'
+          : (drone.type === 'VIP' ? 'bg-amber-950 text-amber-300 border-amber-500/50' : 'bg-emerald-950 text-emerald-300 border-emerald-500/40')
+      }`;
 
       document.getElementById('detailTransponderBadge').textContent = drone.transponderStatus;
       document.getElementById('detailAlt').textContent = `${drone.altitude.toLocaleString()} FT`;
-      document.getElementById('detailSpeed').textContent = `${Math.round(drone.speed * 1800)} KTS`;
+      document.getElementById('detailSpeed').textContent = `${Math.round(drone.speed * 1450)} KTS`;
       const deg = Math.round(((drone.heading * 180) / Math.PI + 450) % 360);
       document.getElementById('detailHeading').textContent = `${String(deg).padStart(3, '0')}°`;
 
       const threatEl = document.getElementById('detailThreat');
-      threatEl.textContent = drone.collisionRisk ? 'COLLISION TRAJECTORY!' : drone.threatLevel;
-      threatEl.className = (drone.collisionRisk || hostile) ? 'font-bold text-red-400' : 'font-bold text-emerald-400';
+      if (drone.collisionRisk) {
+        threatEl.textContent = 'COLLISION VECTOR';
+        threatEl.className = 'font-bold text-red-400';
+      } else if (hostile) {
+        threatEl.textContent = drone.threatLevel;
+        threatEl.className = 'font-bold text-red-400';
+      } else {
+        threatEl.textContent = drone.threatLevel;
+        threatEl.className = 'font-bold text-emerald-400';
+      }
 
       document.getElementById('detailOperator').textContent = drone.operator;
       document.getElementById('detailDirective').textContent = drone.directive;
@@ -2163,61 +2245,244 @@
       const interceptBtn = document.getElementById('dispatchInterceptBtn');
       interceptBtn.disabled = drone.targetedByInterceptor;
       interceptBtn.innerHTML = drone.targetedByInterceptor
-        ? '<span>⏳</span><span>INTERCEPTOR EN ROUTE...</span>'
+        ? '<span>🎯</span><span>INTERCEPTOR EN ROUTE</span>'
         : '<span>🎯</span><span>DISPATCH MIL INTERCEPTOR</span>';
+
+      const landBtn = document.getElementById('orderLandBtn');
+      landBtn.disabled = hostile;
     }
 
     function updateInterceptorUI() {
       const container = document.getElementById('interceptorSlots');
+      const countText = document.getElementById('squadronCountText');
+      const headerFleet = document.getElementById('fleetHeaderDisplay');
       container.innerHTML = '';
+
       let readyCount = 0;
-
       for (let i = 0; i < state.maxInterceptors; i++) {
-        const active = state.interceptors.find(intc => intc.slotIndex === i);
+        const active = state.interceptors.some(intc => intc.slotIndex === i);
         const cd = state.interceptorCooldowns[i];
-        const slotDiv = document.createElement('div');
+        const slot = document.createElement('div');
+        slot.className = 'rounded px-1.5 py-1 text-center text-[10px] font-bold border';
 
-        if (!active && cd <= 0) {
-          readyCount++;
-          slotDiv.className = 'p-1.5 rounded border border-sky-400/50 bg-sky-950/60 text-center text-[10px] font-bold text-sky-300';
-          slotDiv.innerHTML = `VPR-0${i + 1}<div class="text-[8px] text-emerald-400">READY</div>`;
-        } else if (active) {
-          slotDiv.className = 'p-1.5 rounded border border-amber-400/60 bg-amber-950/60 text-center text-[10px] font-bold text-amber-300 animate-pulse';
-          slotDiv.innerHTML = `VPR-0${i + 1}<div class="text-[8px]">ACTIVE</div>`;
+        if (active) {
+          slot.className += ' bg-sky-950/90 border-sky-400 text-sky-300';
+          slot.textContent = `VPR-${i + 1} ACT`;
+        } else if (cd > 0) {
+          slot.className += ' bg-amber-950/60 border-amber-500/40 text-amber-300';
+          slot.textContent = `${(cd / 1000).toFixed(1)}s`;
         } else {
-          slotDiv.className = 'p-1.5 rounded border border-white/15 bg-black/60 text-center text-[10px] text-slate-400';
-          slotDiv.innerHTML = `VPR-0${i + 1}<div class="text-[8px]">${(cd / 1000).toFixed(1)}s</div>`;
+          readyCount++;
+          slot.className += ' bg-emerald-950/60 border-emerald-500/40 text-emerald-300';
+          slot.textContent = `VPR-${i + 1} RDY`;
         }
-        container.appendChild(slotDiv);
+        container.appendChild(slot);
       }
 
-      document.getElementById('squadronCountText').textContent = `${readyCount} READY`;
-      document.getElementById('fleetHeaderDisplay').textContent = `${readyCount} / ${state.maxInterceptors}`;
+      countText.textContent = `${readyCount} READY`;
+      if (headerFleet) headerFleet.textContent = `${readyCount} / ${state.maxInterceptors}`;
     }
 
-    function addLog(message, level = 'info') {
-      const logBox = document.getElementById('commsLog');
-      const entry = document.createElement('div');
+    function updateContactsCount() {
+      const el = document.getElementById('contactsDisplay');
+      if (el) el.textContent = String(state.drones.length);
+    }
+
+    function updateHudStats() {
+      const intEl = document.getElementById('integrityDisplay');
+      intEl.textContent = `${state.integrity}%`;
+      intEl.className = `font-tech text-base sm:text-lg font-bold ${
+        state.integrity > 60 ? 'text-emerald-400' : (state.integrity > 30 ? 'text-amber-400' : 'text-red-500')
+      }`;
+
+      document.getElementById('scoreDisplay').textContent = String(state.score).padStart(4, '0');
+      updateContactsCount();
+      evaluateDefenseUnlocks();
+    }
+
+    function addLog(message, tone = 'info') {
+      const logEl = document.getElementById('commsLog');
+      if (!logEl) return;
       const now = new Date();
       const ts = now.toTimeString().split(' ')[0];
-
       const colorMap = {
-        info: 'text-slate-300 border-slate-600',
-        success: 'text-emerald-300 border-emerald-500',
-        warn: 'text-amber-300 border-amber-500',
-        danger: 'text-red-400 border-red-500 font-semibold'
+        info: 'text-slate-300 border-white/10',
+        success: 'text-emerald-300 border-emerald-500/30',
+        warn: 'text-amber-300 border-amber-500/30',
+        danger: 'text-red-300 border-red-500/40'
       };
+      const entry = document.createElement('div');
+      entry.className = `px-2 py-1 rounded bg-black/50 border-l-2 ${colorMap[tone] || colorMap.info}`;
+      entry.innerHTML = `<span class="text-slate-500 mr-1.5">[${ts}]</span><span>${message}</span>`;
+      logEl.prepend(entry);
 
-      entry.className = `pl-2 border-l-2 py-0.5 leading-snug ${colorMap[level] || colorMap.info}`;
-      entry.innerHTML = `<span class="opacity-55">[${ts}]</span> ${message}`;
-      logBox.prepend(entry);
-
-      while (logBox.children.length > 45) {
-        logBox.removeChild(logBox.lastChild);
+      while (logEl.children.length > 45) {
+        logEl.removeChild(logEl.lastChild);
       }
     }
 
-    // Button Event Listeners
+    function setPaused(nextPaused) {
+      if (state.gameOver) return;
+      state.paused = nextPaused;
+      const pauseModal = document.getElementById('pauseModal');
+      const pauseBtn = document.getElementById('pauseToggleBtn');
+
+      if (state.paused) {
+        document.getElementById('pauseIntegrityText').textContent = `${state.integrity}%`;
+        document.getElementById('pauseScoreText').textContent = String(state.score).padStart(4, '0');
+        document.getElementById('pauseKillsText').textContent = String(state.neutralizedCount);
+        pauseModal.classList.remove('hidden');
+        if (pauseBtn) pauseBtn.innerHTML = '<span>▶</span><span class="hidden sm:inline">RESUME [ESC]</span>';
+        addLog('⏸ SIMULATION PAUSED BY OPERATOR [ESC]', 'warn');
+      } else {
+        pauseModal.classList.add('hidden');
+        if (pauseBtn) pauseBtn.innerHTML = '<span>⏸</span><span class="hidden sm:inline">PAUSE [ESC]</span>';
+        state.lastFrameTime = performance.now();
+        addLog('▶ SIMULATION RESUMED', 'info');
+      }
+    }
+
+    function triggerGameOver() {
+      state.gameOver = true;
+      state.paused = false;
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('finalScoreText').textContent = String(state.score);
+      document.getElementById('finalKillsText').textContent = String(state.neutralizedCount);
+      document.getElementById('gameOverModal').classList.remove('hidden');
+      audio.stopSiren();
+    }
+
+    function resetGame() {
+      state.score = 0;
+      state.integrity = 100;
+      state.neutralizedCount = 0;
+      state.gameOver = false;
+      state.paused = false;
+      state.maxInterceptors = 4;
+      state.unlockedTier = 1;
+      state.samBatteriesEnabled = false;
+      state.samCooldown = 0;
+      state.drones = [];
+      state.interceptors = [];
+      state.friendlySquadrons = [];
+      state.squadronCooldown = 0;
+      state.explosions = [];
+      state.floatingAlerts = [];
+      state.collisionPairs = [];
+      state.interceptorCooldowns = [0, 0, 0, 0];
+      state.selectedDroneId = null;
+      state.hoveredDroneId = null;
+      state.lastSpawnTime = performance.now();
+      state.lastWaveTime = performance.now();
+      state.lastHijackTime = performance.now();
+
+      document.getElementById('gameOverModal').classList.add('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('commsLog').innerHTML = '';
+
+      setAlertLevel('ALL_CLEAR');
+      toggleCloseSky(false);
+      updateInterceptorUI();
+      updateSquadronButtonUI();
+      updateDefenseUnlockUI();
+      refreshTargetDetailsPanel();
+      updateHudStats();
+
+      for (let i = 0; i < 5; i++) {
+        spawnDrone();
+      }
+      addLog('SYSTEM REBOOT COMPLETE — SECTOR-07 RDIA RADAR ONLINE', 'success');
+    }
+
+    // =========================================================================
+    // 9. CANVAS POINTER INTERACTIONS (HOVER, CLICK LOCK, RE-VECTOR)
+    // =========================================================================
+    function findDroneAtPointer(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const maxR = Math.min(rect.width, rect.height) * 0.465;
+
+      let closest = null;
+      let bestDist = 18; // Hit radius in pixels
+
+      for (const d of state.drones) {
+        const pt = normToCanvas(d.x, d.y, cx, cy, maxR);
+        const dist = Math.hypot(pt.px - px, pt.py - py);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closest = d;
+        }
+      }
+      return closest;
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      if (state.paused || state.gameOver) return;
+      const hit = findDroneAtPointer(e.clientX, e.clientY);
+      if (hit) {
+        state.hoveredDroneId = hit.id;
+        showHoverTooltip(hit, e.clientX, e.clientY);
+      } else {
+        state.hoveredDroneId = null;
+        hideHoverTooltip();
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      state.hoveredDroneId = null;
+      hideHoverTooltip();
+    });
+
+    function assignCustomVectorAtPointer(clientX, clientY) {
+      const selected = state.drones.find(d => d.id === state.selectedDroneId);
+      if (!selected) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const maxR = Math.min(rect.width, rect.height) * 0.465;
+
+      const dPos = normToCanvas(selected.x, selected.y, cx, cy, maxR);
+      const newHeading = Math.atan2(py - dPos.py, px - dPos.px);
+      selected.customHeading = newHeading;
+      selected.landingPad = null;
+      selected.directive = 'MANUAL VECTOR OVERRIDE';
+
+      const deg = Math.round(((newHeading * 180) / Math.PI + 450) % 360);
+      audio.playLockOn();
+      addLog(`↪️ VECTOR ASSIGNED: ${selected.serial} re-routed to heading ${String(deg).padStart(3, '0')}°`, 'info');
+      refreshTargetDetailsPanel();
+    }
+
+    canvas.addEventListener('click', e => {
+      if (state.paused || state.gameOver) return;
+      if (e.shiftKey && state.selectedDroneId) {
+        assignCustomVectorAtPointer(e.clientX, e.clientY);
+        return;
+      }
+      const hit = findDroneAtPointer(e.clientX, e.clientY);
+      if (hit) {
+        state.selectedDroneId = hit.id;
+        audio.playLockOn();
+        addLog(`LOCKED TARGET: ${hit.serial} [${hit.type}]`, 'info');
+        refreshTargetDetailsPanel();
+      }
+    });
+
+    canvas.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (state.paused || state.gameOver) return;
+      assignCustomVectorAtPointer(e.clientX, e.clientY);
+    });
+
+    // =========================================================================
+    // 10. UI EVENT LISTENERS & MAIN ANIMATION LOOP
+    // =========================================================================
     document.querySelectorAll('.alert-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         setAlertLevel(btn.dataset.level);
@@ -2230,6 +2495,10 @@
 
     document.getElementById('scrambleAllBtn').addEventListener('click', () => {
       scrambleAllInterceptors();
+    });
+
+    document.getElementById('launchSquadBtn').addEventListener('click', () => {
+      launchFriendlySquadron();
     });
 
     document.getElementById('simWaveBtn').addEventListener('click', () => {
@@ -2250,31 +2519,19 @@
 
     document.getElementById('orderLandBtn').addEventListener('click', () => {
       const drone = state.drones.find(d => d.id === state.selectedDroneId);
-      if (!drone) return;
-      if (isHostileType(drone.type)) {
-        addLog(`❌ ${drone.serial} REFUSED LANDING ORDER (HOSTILE TRANSPONDER)`, 'danger');
-        audio.playTone(240, 'sawtooth', 0.2, 0.08);
-      } else {
-        assignLandingPad(drone);
-        addLog(`🛬 DIRECTIVE SENT: ${drone.serial} diverting to ${drone.landingPad.label}`, 'success');
+      if (drone && assignLandingPad(drone)) {
+        addLog(`🛬 DIRECTIVE SENT: ${drone.serial} ordered to land at ${drone.landingPad.label}`, 'info');
         refreshTargetDetailsPanel();
       }
     });
 
     document.getElementById('orderDivertBtn').addEventListener('click', () => {
       const drone = state.drones.find(d => d.id === state.selectedDroneId);
-      if (!drone) return;
-      if (isHostileType(drone.type)) {
-        addLog(`❌ ${drone.serial} IGNORED DIVERT VECTOR`, 'danger');
-      } else {
-        const outAngle = Math.atan2(drone.y, drone.x);
-        drone.heading = outAngle;
-        drone.customHeading = outAngle;
-        drone.vx = Math.cos(outAngle) * (drone.speed * 1.3);
-        drone.vy = Math.sin(outAngle) * (drone.speed * 1.3);
+      if (drone) {
         drone.landingPad = null;
-        drone.directive = 'DIVERTING OUT OF SECTOR';
-        addLog(`↪️ ${drone.serial} diverting out of Sector-07`, 'info');
+        drone.customHeading = Math.atan2(drone.y, drone.x);
+        drone.directive = 'DIVERTING OUTBOUND';
+        addLog(`↪️ ${drone.serial} ordered outward from Sector-07`, 'info');
         refreshTargetDetailsPanel();
       }
     });
@@ -2284,133 +2541,90 @@
       refreshTargetDetailsPanel();
     });
 
-    function togglePause(forceState = null) {
-      if (state.gameOver) return;
-      const nextPaused = forceState !== null ? forceState : !state.paused;
-      state.paused = nextPaused;
-
-      const pauseModal = document.getElementById('pauseModal');
-      const pauseBtn = document.getElementById('pauseToggleBtn');
-
-      if (state.paused) {
-        document.getElementById('pauseIntegrityText').textContent = `${state.integrity}%`;
-        document.getElementById('pauseScoreText').textContent = String(state.score).padStart(4, '0');
-        document.getElementById('pauseKillsText').textContent = state.neutralizedCount;
-        pauseModal.classList.remove('hidden');
-        pauseBtn.innerHTML = '<span>▶</span><span class="hidden sm:inline">RESUMING [ESC]</span>';
-        audio.stopSiren();
-      } else {
-        pauseModal.classList.add('hidden');
-        pauseBtn.innerHTML = '<span>⏸</span><span class="hidden sm:inline">PAUSE [ESC]</span>';
-        state.lastFrameTime = performance.now();
-        if (state.alertLevel === 'TOTAL_CATASTROPHE' && audio.enabled) {
-          audio.startSiren();
-        }
-      }
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        const manualModal = document.getElementById('manualModal');
-        if (!manualModal.classList.contains('hidden')) {
-          manualModal.classList.add('hidden');
-          return;
-        }
-        togglePause();
-      }
+    document.getElementById('pauseToggleBtn').addEventListener('click', () => {
+      setPaused(!state.paused);
     });
 
-    document.getElementById('pauseToggleBtn').addEventListener('click', () => togglePause());
-    document.getElementById('resumeBtn').addEventListener('click', () => togglePause(false));
+    document.getElementById('resumeBtn').addEventListener('click', () => {
+      setPaused(false);
+    });
+
     document.getElementById('pauseRestartBtn').addEventListener('click', () => {
-      togglePause(false);
       resetGame();
     });
 
     document.getElementById('audioToggleBtn').addEventListener('click', () => {
-      const on = audio.toggle();
-      document.getElementById('audioIcon').textContent = on ? '🔊' : '🔇';
-      document.getElementById('audioLabel').textContent = on ? 'AUDIO ON' : 'AUDIO OFF';
-      if (on) {
-        audio.playSweepPing(state.alertLevel);
-        if (state.alertLevel === 'TOTAL_CATASTROPHE') audio.startSiren();
-      }
+      const enabled = audio.toggle();
+      document.getElementById('audioIcon').textContent = enabled ? '🔊' : '🔇';
+      document.getElementById('audioLabel').textContent = enabled ? 'AUDIO ON' : 'AUDIO OFF';
+      addLog(enabled ? 'TACTICAL RADAR AUDIO ENGAGED' : 'TACTICAL RADAR AUDIO MUTED', 'info');
     });
 
+    // Manual Modal Controls
+    const manualModal = document.getElementById('manualModal');
     document.getElementById('manualBtn').addEventListener('click', () => {
-      document.getElementById('manualModal').classList.remove('hidden');
+      manualModal.classList.remove('hidden');
     });
     document.getElementById('closeManualBtn').addEventListener('click', () => {
-      document.getElementById('manualModal').classList.add('hidden');
+      manualModal.classList.add('hidden');
     });
     document.getElementById('ackManualBtn').addEventListener('click', () => {
-      document.getElementById('manualModal').classList.add('hidden');
+      manualModal.classList.add('hidden');
     });
 
     document.getElementById('restartBtn').addEventListener('click', () => {
       resetGame();
     });
 
-    // Live UTC Clock
+    // Keyboard Shortcuts (ESC to Pause/Resume or Unlock)
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (!manualModal.classList.contains('hidden')) {
+          manualModal.classList.add('hidden');
+          return;
+        }
+        if (!state.gameOver) {
+          setPaused(!state.paused);
+        }
+      }
+    });
+
+    // UTC Clock Ticker
     setInterval(() => {
-      const now = new Date();
-      document.getElementById('utcClock').textContent = `UTC ${now.toISOString().substring(11, 19)}`;
+      const clockEl = document.getElementById('utcClock');
+      if (clockEl) {
+        const now = new Date();
+        clockEl.textContent = `UTC ${now.toISOString().substr(11, 8)}`;
+      }
     }, 1000);
 
-    // =========================================================================
-    // 10. INITIALIZATION & MAIN ANIMATION LOOP
-    // =========================================================================
-    function resetGame() {
-      state.score = 0;
-      state.integrity = 100;
-      state.neutralizedCount = 0;
-      state.gameOver = false;
-      state.paused = false;
-      state.drones = [];
-      state.interceptors = [];
-      state.explosions = [];
-      state.floatingAlerts = [];
-      state.collisionPairs = [];
-      state.selectedDroneId = null;
-      state.interceptorCooldowns = [0, 0, 0, 0];
-      state.lastWaveTime = performance.now();
-      state.lastHijackTime = performance.now();
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      renderRadar();
+    });
 
-      document.getElementById('gameOverModal').classList.add('hidden');
-      document.getElementById('pauseModal').classList.add('hidden');
-      document.getElementById('collisionBanner').classList.add('hidden');
-      addScore(0);
-      modifyIntegrity(100);
-      setAlertLevel('ALL_CLEAR');
-      toggleCloseSky(false);
-      updateInterceptorUI();
-      refreshTargetDetailsPanel();
-
-      document.getElementById('commsLog').innerHTML = '';
-      addLog('🟢 AEGIS-RDIA RADAR ONLINE. Monitoring Sector-07 air corridors.', 'success');
-
-      // Populate initial airspace traffic
-      spawnDrone('CIVILIAN');
-      spawnDrone('CIVILIAN');
-      spawnDrone('VIP');
-      spawnDrone('ROGUE');
-    }
-
-    function gameLoop(now) {
-      const dtMs = Math.min(100, now - state.lastFrameTime);
+    function animationLoop(now) {
+      const dtMs = Math.min(100, Math.max(0, now - state.lastFrameTime));
       state.lastFrameTime = now;
 
       updateSimulation(dtMs);
       renderRadar();
-      requestAnimationFrame(gameLoop);
+      requestAnimationFrame(animationLoop);
     }
 
-    window.onload = function () {
+    window.addEventListener('load', () => {
       resizeCanvas();
-      resetGame();
+      setAlertLevel('ALL_CLEAR');
+      updateInterceptorUI();
+      updateSquadronButtonUI();
+      updateDefenseUnlockUI();
+      for (let i = 0; i < 5; i++) {
+        spawnDrone();
+      }
+      addLog('AEGIS-RDIA RADAR INITIALIZED — MONITORING SECTOR-07', 'success');
       state.lastFrameTime = performance.now();
-      requestAnimationFrame(gameLoop);
-    };
+      requestAnimationFrame(animationLoop);
+    });
   </script>
 </body>
 </html>
