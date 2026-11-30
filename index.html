@@ -37,7 +37,6 @@
       font-family: 'Share Tech Mono', monospace;
     }
 
-    /* CRT Scanlines & Vignette Overlay */
     .crt-overlay {
       pointer-events: none;
       position: fixed;
@@ -49,7 +48,6 @@
       z-index: 50;
     }
 
-    /* Dynamic Alert Themes */
     body[data-alert="ALL_CLEAR"] {
       --radar-primary: #10b981;
       --radar-primary-dim: rgba(16, 185, 129, 0.16);
@@ -110,11 +108,6 @@
       animation: collisionPulse 0.6s infinite;
     }
 
-    @keyframes pulseBorder {
-      0%, 100% { box-shadow: 0 0 12px var(--radar-primary-dim), inset 0 0 12px var(--radar-primary-dim); }
-      50% { box-shadow: 0 0 24px var(--radar-primary-glow), inset 0 0 18px var(--radar-primary-dim); }
-    }
-
     .hud-panel {
       background: var(--panel-bg);
       border: 1px solid var(--border-color);
@@ -152,7 +145,6 @@
       cursor: not-allowed;
     }
 
-    /* Custom thin scrollbar for comms log */
     ::-webkit-scrollbar {
       width: 5px;
       height: 5px;
@@ -173,14 +165,12 @@
 </head>
 <body data-alert="ALL_CLEAR" class="min-h-screen flex flex-col justify-between text-xs sm:text-sm">
 
-  <!-- CRT Scanline Layer -->
   <div class="crt-overlay"></div>
 
   <!-- Top Command Header -->
   <header class="hud-panel rounded-b-xl mx-2 mt-1 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
     <div class="flex items-center gap-3">
       <div class="w-9 h-9 rounded-lg flex items-center justify-center border" style="border-color: var(--radar-primary); background: var(--radar-primary-dim);">
-        <!-- Radar SVG Icon -->
         <svg class="w-5 h-5" style="color: var(--radar-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="9" opacity="0.5"/>
           <circle cx="12" cy="12" r="5" opacity="0.75"/>
@@ -248,7 +238,7 @@
     </div>
   </header>
 
-  <!-- Emergency Strobe Alert Banner (Visible in Security Breach & Total Catastrophe) -->
+  <!-- Emergency Strobe Alert Banner -->
   <div id="emergencyBanner" class="hidden mx-2 mt-1.5 px-4 py-1.5 rounded-lg border border-red-500 text-center font-tech font-bold tracking-widest text-xs sm:text-sm uppercase z-20">
     ⚠️ CRITICAL ALERT: TOTAL CATASTROPHE PROTOCOL ENGAGED — ALL AIRSPACE CLOSED — ALL INTERCEPTORS SCRAMBLED ⚠️
   </div>
@@ -261,7 +251,7 @@
   <!-- Main Tactical Workspace -->
   <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 p-2 z-10 max-w-[1600px] w-full mx-auto">
 
-    <!-- LEFT COLUMN: SCP Alert Level Matrix & Global Airspace Controls -->
+    <!-- LEFT COLUMN: SCP Alert Level Matrix, Range & Global Airspace Controls -->
     <section class="lg:col-span-3 flex flex-col gap-2.5 order-2 lg:order-1">
 
       <!-- SCP Airspace Alert Escalation Selector -->
@@ -273,8 +263,29 @@
           <span id="alertCodeTag" class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 font-bold">LVL-1</span>
         </div>
 
+        <!-- Alert Range Scope Selector (Local / Regional / General) -->
+        <div class="bg-black/50 rounded-lg p-2 border border-white/10">
+          <div class="flex items-center justify-between text-[10px] mb-1.5">
+            <span class="text-slate-400 uppercase font-bold">Alert Range Scope</span>
+            <span id="alertRangeDesc" class="text-amber-300 font-semibold">GENERAL: FULL AIRSPACE</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-range="LOCAL" class="range-btn tactical-btn py-1.5 px-1.5 rounded text-[10px] font-bold uppercase border border-white/15 bg-black/50 text-slate-400" title="Click radar to place Local alert circle">
+              LOCAL [CLK]
+            </button>
+            <button data-range="REGIONAL" class="range-btn tactical-btn py-1.5 px-1.5 rounded text-[10px] font-bold uppercase border border-white/15 bg-black/50 text-slate-400" title="Press TAB to switch between Alpha, Bravo, Charlie, Delta pads">
+              REGIONAL [TAB]
+            </button>
+            <button data-range="GENERAL" class="range-btn tactical-btn py-1.5 px-1.5 rounded text-[10px] font-bold uppercase border border-amber-300 bg-amber-900/70 text-amber-100">
+              GENERAL
+            </button>
+          </div>
+          <div id="alertRangeHint" class="text-[9px] text-slate-400 mt-1 text-center">
+            GENERAL: Alert applies across entire Sector-07 airspace
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 gap-1.5" id="alertButtonsContainer">
-          <!-- Level 1: All Clear -->
           <button data-level="ALL_CLEAR" class="alert-btn tactical-btn w-full text-left px-3 py-2 rounded-lg border border-emerald-500/50 bg-emerald-950/50 text-emerald-300 flex items-center justify-between">
             <div>
               <div class="font-bold text-xs tracking-wider">1. ALL CLEAR</div>
@@ -283,7 +294,6 @@
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
           </button>
 
-          <!-- Level 2: Caution -->
           <button data-level="CAUTION" class="alert-btn tactical-btn w-full text-left px-3 py-2 rounded-lg border border-yellow-500/30 bg-black/50 text-yellow-300/80 flex items-center justify-between">
             <div>
               <div class="font-bold text-xs tracking-wider">2. CAUTION</div>
@@ -292,7 +302,6 @@
             <span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
           </button>
 
-          <!-- Level 3: Elevated Alert -->
           <button data-level="ELEVATED_ALERT" class="alert-btn tactical-btn w-full text-left px-3 py-2 rounded-lg border border-orange-500/30 bg-black/50 text-orange-300/80 flex items-center justify-between">
             <div>
               <div class="font-bold text-xs tracking-wider">3. ELEVATED ALERT</div>
@@ -301,7 +310,6 @@
             <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
           </button>
 
-          <!-- Level 4: Security Breach -->
           <button data-level="SECURITY_BREACH" class="alert-btn tactical-btn w-full text-left px-3 py-2 rounded-lg border border-red-500/40 bg-black/50 text-red-400/90 flex items-center justify-between">
             <div>
               <div class="font-bold text-xs tracking-wider">4. SECURITY BREACH</div>
@@ -310,7 +318,6 @@
             <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
           </button>
 
-          <!-- Level 5: Total Catastrophe -->
           <button data-level="TOTAL_CATASTROPHE" class="alert-btn tactical-btn w-full text-left px-3 py-2.5 rounded-lg border border-red-600/60 bg-red-950/40 text-red-200 flex items-center justify-between">
             <div>
               <div class="font-extrabold text-xs tracking-wider text-red-400">5. TOTAL CATASTROPHE</div>
@@ -327,25 +334,31 @@
           AIRSPACE DIRECTIVES
         </div>
 
-        <!-- Close the Sky Button -->
         <button id="closeSkyBtn" class="tactical-btn w-full py-2.5 px-3 rounded-lg font-bold text-xs tracking-wider uppercase border border-amber-400/60 bg-amber-950/60 text-amber-200 flex items-center justify-center gap-2 shadow-lg">
           <span>🛬</span>
           <span id="closeSkyBtnText">CLOSE THE SKY (GROUND ALL)</span>
         </button>
 
-        <!-- Scramble All Interceptors Button -->
         <button id="scrambleAllBtn" class="tactical-btn w-full py-2 px-3 rounded-lg font-bold text-xs tracking-wider uppercase border border-sky-400/50 bg-sky-950/50 text-sky-200 flex items-center justify-center gap-2">
           <span>🚀</span>
           <span>SCRAMBLE ALL INTERCEPTORS</span>
         </button>
 
-        <!-- Friendly Strike Squadron Launch Button -->
         <button id="launchSquadBtn" class="tactical-btn w-full py-2 px-3 rounded-lg font-bold text-xs tracking-wider uppercase border border-indigo-400/60 bg-indigo-950/60 text-indigo-200 flex items-center justify-center gap-2 shadow-lg">
           <span>⚡</span>
           <span id="launchSquadBtnText">LAUNCH AEGIS SQUADRON (3x)</span>
         </button>
 
-        <!-- Tactical Event Drill Triggers -->
+        <button id="launchRecoverySquadBtn" class="tactical-btn w-full py-2 px-3 rounded-lg font-bold text-xs tracking-wider uppercase border border-teal-400/60 bg-teal-950/60 text-teal-200 flex items-center justify-center gap-2 shadow-lg">
+          <span>🚁</span>
+          <span id="launchRecoverySquadBtnText">DEPLOY RECOVERY SQUAD</span>
+        </button>
+
+        <button id="recapturePadsBtn" class="tactical-btn w-full py-2 px-3 rounded-lg font-bold text-xs tracking-wider uppercase border border-emerald-400/50 bg-emerald-950/50 text-emerald-200 flex items-center justify-center gap-2">
+          <span>🛡️</span>
+          <span id="recapturePadsBtnText">RECAPTURE PADS</span>
+        </button>
+
         <div class="grid grid-cols-2 gap-1.5">
           <button id="simWaveBtn" class="tactical-btn py-1.5 px-2 rounded-lg font-bold text-[10px] tracking-wider uppercase border border-rose-500/40 bg-rose-950/40 text-rose-200 flex items-center justify-center gap-1" title="Trigger Hostile Attack Squadron Wave">
             <span>✈️</span>
@@ -363,9 +376,7 @@
             <span class="text-slate-400">VPR INTERCEPTOR SQUADRON</span>
             <span id="squadronCountText" class="font-bold text-sky-400">4 READY</span>
           </div>
-          <div id="interceptorSlots" class="grid grid-cols-4 gap-1.5">
-            <!-- Populated dynamically by JS -->
-          </div>
+          <div id="interceptorSlots" class="grid grid-cols-4 gap-1.5"></div>
         </div>
 
         <!-- Score-Unlocked Defense Systems Tracker -->
@@ -377,9 +388,7 @@
           <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-1.5">
             <div id="unlockProgressBar" class="h-full bg-indigo-400 transition-all duration-300" style="width: 0%;"></div>
           </div>
-          <div id="defensePerksList" class="space-y-1 text-[10px] text-slate-300">
-            <!-- Populated dynamically by JS -->
-          </div>
+          <div id="defensePerksList" class="space-y-1 text-[10px] text-slate-300"></div>
         </div>
       </div>
 
@@ -409,7 +418,7 @@
       <div id="radarWrapper" class="hud-panel rounded-2xl p-2 sm:p-3 w-full aspect-square max-w-[660px] relative flex items-center justify-center">
         <canvas id="radarCanvas" class="w-full h-full rounded-xl cursor-crosshair"></canvas>
 
-        <!-- Floating Hover Tooltip (RDIA Quick Peek) -->
+        <!-- Floating Hover Tooltip -->
         <div id="hoverTooltip" class="hidden pointer-events-none absolute z-30 bg-black/95 border px-2.5 py-1.5 rounded-lg shadow-2xl text-[11px] whitespace-nowrap" style="border-color: var(--radar-primary);">
           <div class="flex items-center justify-between gap-3 border-b border-white/15 pb-0.5 mb-1">
             <span id="ttSerial" class="font-bold tracking-wider text-emerald-300">RDIA-IND-4821-C2</span>
@@ -424,7 +433,6 @@
           <div class="text-[9px] text-slate-400 mt-1 italic">Click blip to lock telemetry</div>
         </div>
 
-        <!-- Corner HUD Overlays inside Radar Frame -->
         <div class="pointer-events-none absolute top-4 left-4 text-[10px] font-tech opacity-80 leading-tight">
           <div>LAT 19.0760° N // LON 72.8777° E</div>
           <div>RANGE: 25 NM // SWEEP: <span id="sweepRateLabel">1.0x</span></div>
@@ -434,7 +442,7 @@
           <div>CORE ZONE: 4.5 NM RESTRICTED</div>
         </div>
         <div class="pointer-events-none absolute bottom-4 left-4 text-[10px] font-tech opacity-75">
-          PAD-ALPHA [NW] • PAD-BRAVO [SE]
+          PADS: ALPHA • BRAVO • CHARLIE • DELTA
         </div>
         <div class="pointer-events-none absolute bottom-4 right-4 text-[10px] font-tech opacity-75">
           CLICK: LOCK // RIGHT-CLICK: VECTOR
@@ -444,8 +452,6 @@
 
     <!-- RIGHT COLUMN: RDIA Target Telemetry & Comms Log -->
     <section class="lg:col-span-3 flex flex-col gap-2.5 order-3">
-
-      <!-- Locked Target RDIA Telemetry & Intercept Panel -->
       <div class="hud-panel rounded-xl p-3 flex flex-col gap-2.5">
         <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
           <span class="font-tech text-xs font-bold tracking-widest uppercase" style="color: var(--radar-primary);">
@@ -456,7 +462,6 @@
           </button>
         </div>
 
-        <!-- Empty State when no drone is selected -->
         <div id="noTargetState" class="py-7 px-3 text-center border border-dashed border-white/15 rounded-xl bg-black/30">
           <div class="text-2xl mb-1.5 opacity-60">📡</div>
           <div class="text-xs font-semibold text-slate-300">NO TARGET LOCKED</div>
@@ -465,7 +470,6 @@
           </p>
         </div>
 
-        <!-- Active Target Details -->
         <div id="targetDetailsPanel" class="hidden flex flex-col gap-2.5">
           <div class="bg-black/60 p-2.5 rounded-lg border border-white/15">
             <div class="text-[10px] text-slate-400 uppercase">RDIA Serial Identifier</div>
@@ -482,7 +486,6 @@
             </div>
           </div>
 
-          <!-- Telemetry Grid -->
           <div class="grid grid-cols-2 gap-1.5 text-[11px]">
             <div class="bg-black/40 p-2 rounded border border-white/10">
               <div class="text-[9px] text-slate-400">ALTITUDE</div>
@@ -509,7 +512,6 @@
             <div id="detailDirective" class="text-amber-300 font-semibold">TRANSIT CORRIDOR</div>
           </div>
 
-          <!-- Individual Target Action Buttons -->
           <div class="flex flex-col gap-1.5 pt-1">
             <button id="dispatchInterceptBtn" class="tactical-btn w-full py-2.5 px-3 rounded-lg font-bold text-xs tracking-wider uppercase bg-red-600/85 hover:bg-red-500 text-white border border-red-400/60 flex items-center justify-center gap-2 shadow-lg">
               <span>🎯</span>
@@ -533,7 +535,6 @@
         </div>
       </div>
 
-      <!-- Live Tactical Comms & RDIA Event Ticker -->
       <div class="hud-panel rounded-xl p-3 flex-1 flex flex-col min-h-[190px] max-h-[310px]">
         <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
           <span class="font-tech text-xs font-bold tracking-widest uppercase" style="color: var(--radar-primary);">
@@ -541,9 +542,7 @@
           </span>
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
         </div>
-        <div id="commsLog" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] pr-1 font-mono">
-          <!-- Logs injected by JS -->
-        </div>
+        <div id="commsLog" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] pr-1 font-mono"></div>
       </div>
     </section>
   </main>
@@ -557,43 +556,16 @@
         </h2>
         <button id="closeManualBtn" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-bold">✕ CLOSE</button>
       </div>
-
       <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
         <div class="bg-black/50 p-3 rounded-xl border border-white/10">
           <h3 class="font-bold text-emerald-300 uppercase mb-1">1. RDIA Serial Number Format</h3>
-          <p>Every airborne contact broadcasts a <strong class="text-white">Remote Drone Identification Architecture (RDIA)</strong> transponder string formatted as <code class="text-amber-300 bg-black px-1.5 py-0.5 rounded">RDIA-[REGION]-[4-DIGIT ID]-[CLASS]</code>:</p>
-          <ul class="list-disc list-inside mt-1.5 space-y-1 text-[11px]">
-            <li><code class="text-emerald-400">RDIA-IND-4920-C1</code> — Valid Registered Civilian/Commercial UAV.</li>
-            <li><code class="text-amber-300">RDIA-GOV-0014-V9</code> — High-Priority VIP / Emergency Medical Drone.</li>
-            <li><code class="text-sky-400">RDIA-MIL-01-VPR</code> — Friendly Military Interceptor Drone (75% intercept hit rate; 25% evasive failure chance).</li>
-            <li><code class="text-red-400">RDIA-UNK-0000-X0</code> / <code class="text-red-400">RDIA-ATK-8812-H4</code> — <strong>Rogue, Hijacked, or Enemy Attack Aircraft</strong>. Must be intercepted before breaching the Inner Core!</li>
-          </ul>
+          <p>Contacts broadcast <code class="text-amber-300 bg-black px-1.5 py-0.5 rounded">RDIA-[REGION]-[4-DIGIT ID]-[CLASS]</code> for civilian, VIP, military interceptor, rogue, and enemy strike aircraft.</p>
         </div>
-
         <div class="bg-black/50 p-3 rounded-xl border border-white/10">
-          <h3 class="font-bold text-amber-300 uppercase mb-1">2. Collision Avoidance, "Close The Sky" &amp; Intercepts</h3>
-          <ul class="list-disc list-inside space-y-1 text-[11px]">
-            <li><strong>Collision Trajectory Alerts:</strong> When two drones share a projected collision path, both heading vectors turn <strong>pulsing RED</strong> with a conflict diamond. Lock onto one and <strong>Right-Click</strong> (or Shift+Click) on the radar to re-vector it out of danger!</li>
-            <li><strong>Close the Sky:</strong> Broadcasts a mandatory landing order. Compliant civilian/VIP drones immediately divert to <span class="text-emerald-300">PAD-ALPHA</span> or <span class="text-emerald-300">PAD-BRAVO</span>. <strong>Rogue/Enemy drones ignore this order</strong>.</li>
-            <li><strong>Press ESC:</strong> Freeze simulation physics, radar sweeps, and timers at any time via the Tactical Pause Overlay.</li>
-          </ul>
-        </div>
-
-        <div class="bg-black/50 p-3 rounded-xl border border-white/10">
-          <h3 class="font-bold text-amber-300 uppercase mb-1">2. "Close The Sky" &amp; Military Intercepts</h3>
-          <ul class="list-disc list-inside space-y-1 text-[11px]">
-            <li><strong>Hover &amp; Click:</strong> Hover over any radar blip to view its RDIA Serial. Click to lock on and open tactical commands.</li>
-            <li><strong>Close the Sky:</strong> Broadcasts a mandatory landing order. Compliant civilian/VIP drones immediately divert to <span class="text-emerald-300">PAD-ALPHA</span> or <span class="text-emerald-300">PAD-BRAVO</span>. <strong>Rogue drones ignore this order</strong>, exposing themselves!</li>
-            <li><strong>Military Interceptors:</strong> Dispatch high-speed VPR interceptors to neutralize hostile/rogue targets before they reach the center core.</li>
-          </ul>
-        </div>
-
-        <div class="bg-black/50 p-3 rounded-xl border border-white/10">
-          <h3 class="font-bold text-red-400 uppercase mb-1">3. SCP Airspace Alert Levels</h3>
-          <p class="text-[11px]">Escalate alert states on the left panel to adapt radar sweep speed, interceptor readiness, or execute <strong>TOTAL CATASTROPHE</strong> (which automatically grounds all compliant traffic and scrambles every interceptor simultaneously).</p>
+          <h3 class="font-bold text-amber-300 uppercase mb-1">2. Pads, Alert Ranges &amp; Recovery Squad</h3>
+          <p>Hostiles can capture <strong>PAD-ALPHA</strong>, <strong>PAD-BRAVO</strong>, <strong>PAD-CHARLIE</strong>, and <strong>PAD-DELTA</strong> if they linger nearby. Deploy the <strong>Recovery Squad</strong> or intercept hostiles over a captured zone to reclaim it, and assign independent SCP alerts to <strong>LOCAL</strong>, <strong>REGIONAL</strong>, or <strong>GENERAL</strong> zones.</p>
         </div>
       </div>
-
       <div class="mt-4 flex justify-end">
         <button id="ackManualBtn" class="tactical-btn px-4 py-2 rounded-lg font-bold text-xs uppercase bg-emerald-600 text-white">
           ACKNOWLEDGED // RETURN TO RADAR
@@ -602,13 +574,13 @@
     </div>
   </div>
 
-  <!-- Game Over / Integrity Breach Modal -->
+  <!-- Game Over Modal -->
   <div id="gameOverModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
     <div class="hud-panel rounded-2xl max-w-md w-full p-6 border-2 border-red-500 text-center">
       <div class="text-4xl mb-2">🚨</div>
       <h2 class="font-tech text-2xl font-bold text-red-400 tracking-widest uppercase">CORE AIRSPACE COMPROMISED</h2>
       <p class="text-xs text-slate-300 mt-2">
-        Multiple hostile/unregistered UAVs penetrated the central restricted zone, dropping airspace integrity to 0%.
+        Hostile aircraft penetrated the central restricted zone, dropping airspace integrity to 0%.
       </p>
       <div class="my-4 bg-black/60 p-3 rounded-xl border border-white/10 flex justify-around">
         <div>
@@ -626,7 +598,7 @@
     </div>
   </div>
 
-  <!-- ESC Tactical Simulation Pause Modal -->
+  <!-- ESC Pause Modal -->
   <div id="pauseModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
     <div class="hud-panel rounded-2xl max-w-md w-full p-6 border-2 text-center" style="border-color: var(--radar-primary);">
       <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl mb-3 border" style="border-color: var(--radar-primary); background: var(--radar-primary-dim);">
@@ -636,9 +608,8 @@
         SIMULATION PAUSED
       </h2>
       <p class="text-xs text-slate-300 mt-2">
-        Radar sweeps, telemetry trajectories, and spawn timers are frozen. Press <kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-white font-bold">ESC</kbd> or click Resume to continue.
+        Press <kbd class="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-white font-bold">ESC</kbd> or click Resume to continue.
       </p>
-
       <div class="my-4 bg-black/60 p-3 rounded-xl border border-white/10 grid grid-cols-3 gap-2 text-center">
         <div>
           <div class="text-[9px] text-slate-400">INTEGRITY</div>
@@ -653,7 +624,6 @@
           <div id="pauseKillsText" class="font-tech text-base font-bold text-amber-300">0</div>
         </div>
       </div>
-
       <div class="flex flex-col gap-2">
         <button id="resumeBtn" class="tactical-btn w-full py-2.5 rounded-xl font-bold text-xs tracking-wider uppercase bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/50">
           ▶ RESUME SIMULATION [ESC]
@@ -666,20 +636,6 @@
   </div>
 
   <script>
-    /**
-     * AEGIS-RDIA Tactical Airspace & Drone Radar Control Game
-     * Features:
-     * - RDIA Serial Inspection (Hover & Click)
-     * - CPA Collision Trajectory Detection (Red Vectors + Impact Warning)
-     * - Military VPR Interceptors (75% Hit / 25% Evasive Failure Chance)
-     * - Random Enemy Squadron Attack Waves & Mid-Flight Friendly Hijack Events
-     * - Close the Sky Grounding Directive & 5-Tier SCP Airspace Alerts
-     * - ESC Key Tactical Pause Menu
-     */
-
-    // =========================================================================
-    // 1. WEB AUDIO SYNTHESIZER (Tactical Radar Pings, Lock-on & SCP Klaxons)
-    // =========================================================================
     class TacticalAudio {
       constructor() {
         this.ctx = null;
@@ -715,14 +671,11 @@
           }
           gain.gain.setValueAtTime(gainVal, now);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
           osc.connect(gain);
           gain.connect(this.ctx.destination);
           osc.start(now);
           osc.stop(now + duration);
-        } catch (e) {
-          // Ignore audio context timing edge cases
-        }
+        } catch (e) {}
       }
 
       playSweepPing(alertLevel) {
@@ -798,55 +751,12 @@
 
     const audio = new TacticalAudio();
 
-    // =========================================================================
-    // 2. GAME STATE & CONFIGURATION
-    // =========================================================================
     const ALERT_CONFIGS = {
-      ALL_CLEAR: {
-        code: 'LVL-1',
-        name: 'ALL CLEAR',
-        primary: '#10b981',
-        sweepSpeed: 1.15,
-        spawnInterval: 3400,
-        rogueChance: 0.24,
-        interceptorSpeedMult: 1.0
-      },
-      CAUTION: {
-        code: 'LVL-2',
-        name: 'CAUTION',
-        primary: '#eab308',
-        sweepSpeed: 1.5,
-        spawnInterval: 2900,
-        rogueChance: 0.34,
-        interceptorSpeedMult: 1.15
-      },
-      ELEVATED_ALERT: {
-        code: 'LVL-3',
-        name: 'ELEVATED ALERT',
-        primary: '#f97316',
-        sweepSpeed: 1.9,
-        spawnInterval: 2500,
-        rogueChance: 0.44,
-        interceptorSpeedMult: 1.35
-      },
-      SECURITY_BREACH: {
-        code: 'LVL-4',
-        name: 'SECURITY BREACH',
-        primary: '#ef4444',
-        sweepSpeed: 2.35,
-        spawnInterval: 2050,
-        rogueChance: 0.58,
-        interceptorSpeedMult: 1.5
-      },
-      TOTAL_CATASTROPHE: {
-        code: 'LVL-5',
-        name: 'TOTAL CATASTROPHE',
-        primary: '#ff1e1e',
-        sweepSpeed: 3.1,
-        spawnInterval: 1700,
-        rogueChance: 0.72,
-        interceptorSpeedMult: 1.85
-      }
+      ALL_CLEAR: { code: 'LVL-1', name: 'ALL CLEAR', primary: '#10b981', sweepSpeed: 1.15, spawnInterval: 3400, rogueChance: 0.24, interceptorSpeedMult: 1.0 },
+      CAUTION: { code: 'LVL-2', name: 'CAUTION', primary: '#eab308', sweepSpeed: 1.5, spawnInterval: 2900, rogueChance: 0.34, interceptorSpeedMult: 1.15 },
+      ELEVATED_ALERT: { code: 'LVL-3', name: 'ELEVATED ALERT', primary: '#f97316', sweepSpeed: 1.9, spawnInterval: 2500, rogueChance: 0.44, interceptorSpeedMult: 1.35 },
+      SECURITY_BREACH: { code: 'LVL-4', name: 'SECURITY BREACH', primary: '#ef4444', sweepSpeed: 2.35, spawnInterval: 2050, rogueChance: 0.58, interceptorSpeedMult: 1.5 },
+      TOTAL_CATASTROPHE: { code: 'LVL-5', name: 'TOTAL CATASTROPHE', primary: '#ff1e1e', sweepSpeed: 3.1, spawnInterval: 1700, rogueChance: 0.72, interceptorSpeedMult: 1.85 }
     };
 
     const CIVILIAN_OPERATORS = [
@@ -865,8 +775,31 @@
       'JAMMING DETECTED // HOSTILE PROFILE'
     ];
 
+    function createAirfields() {
+      return [
+        { id: 'PAD-ALPHA', label: 'PAD-ALPHA', x: -0.46, y: -0.46, zoneRadius: 0.16, owner: 'FRIENDLY', captureProgress: 0 },
+        { id: 'PAD-BRAVO', label: 'PAD-BRAVO', x: 0.46, y: 0.46, zoneRadius: 0.16, owner: 'FRIENDLY', captureProgress: 0 },
+        { id: 'PAD-CHARLIE', label: 'PAD-CHARLIE', x: 0.46, y: -0.46, zoneRadius: 0.16, owner: 'FRIENDLY', captureProgress: 0 },
+        { id: 'PAD-DELTA', label: 'PAD-DELTA', x: -0.46, y: 0.46, zoneRadius: 0.16, owner: 'FRIENDLY', captureProgress: 0 }
+      ];
+    }
+
+    const AIRFIELDS = createAirfields();
+    const CORE_RADIUS = 0.18;
+
     const state = {
       alertLevel: 'ALL_CLEAR',
+      alertRange: 'GENERAL',
+      zoneAlerts: {
+        GENERAL: 'ALL_CLEAR',
+        LOCAL: 'ALL_CLEAR',
+        'PAD-ALPHA': 'ALL_CLEAR',
+        'PAD-BRAVO': 'ALL_CLEAR',
+        'PAD-CHARLIE': 'ALL_CLEAR',
+        'PAD-DELTA': 'ALL_CLEAR'
+      },
+      localAlertCenter: { x: 0.25, y: -0.2, radius: 0.22 },
+      regionalPadIndex: 0,
       skyClosed: false,
       paused: false,
       score: 0,
@@ -874,26 +807,28 @@
       neutralizedCount: 0,
       gameOver: false,
       sweepAngle: 0,
-      lastSweepQuadrant: 0,
       drones: [],
       interceptors: [],
       explosions: [],
-      floatingAlerts: [], // On-canvas tactical callouts (e.g., INTERCEPT FAILED, HIJACKED)
-      collisionPairs: [], // Active CPA collision trajectory pairs
+      floatingAlerts: [],
+      collisionPairs: [],
       lastCollisionBeepTime: 0,
       hoveredDroneId: null,
       selectedDroneId: null,
       maxInterceptors: 4,
-      interceptorCooldowns: [0, 0, 0, 0], // 0 = ready, >0 = ms remaining
+      interceptorCooldowns: [0, 0, 0, 0],
       unlockedTier: 1,
       samBatteriesEnabled: false,
       samCooldown: 0,
       friendlySquadrons: [],
       squadronCooldown: 0,
+      recoverySquads: [],
+      recoveryCooldown: 0,
       lastSpawnTime: 0,
       lastWaveTime: performance.now(),
       lastHijackTime: performance.now(),
-      lastFrameTime: performance.now()
+      lastFrameTime: performance.now(),
+      lastIntegrityBonusMilestone: 0
     };
 
     const DEFENSE_UNLOCK_TIERS = [
@@ -902,6 +837,130 @@
       { tier: 3, minScore: 550, title: 'TIER 3: +1 VPR-6 Slot & Rapid Squadron Rearm' },
       { tier: 4, minScore: 950, title: 'TIER 4: Automated Core SAM Point-Defense' }
     ];
+
+    function getActiveZoneKey() {
+      if (state.alertRange === 'LOCAL') return 'LOCAL';
+      if (state.alertRange === 'REGIONAL') {
+        return AIRFIELDS[state.regionalPadIndex % AIRFIELDS.length].id;
+      }
+      return 'GENERAL';
+    }
+
+    function getZoneAlertLevel(zoneKey) {
+      return state.zoneAlerts[zoneKey] || 'ALL_CLEAR';
+    }
+
+    function getAlertLevelAtPoint(x, y) {
+      const dLocal = Math.hypot(x - state.localAlertCenter.x, y - state.localAlertCenter.y);
+      if (dLocal <= state.localAlertCenter.radius) {
+        return getZoneAlertLevel('LOCAL');
+      }
+
+      for (const pad of AIRFIELDS) {
+        if (Math.hypot(x - pad.x, y - pad.y) <= pad.zoneRadius) {
+          return getZoneAlertLevel(pad.id);
+        }
+      }
+
+      return getZoneAlertLevel('GENERAL');
+    }
+
+    function syncActiveAlertUI() {
+      const activeKey = getActiveZoneKey();
+      const selectedZoneLevel = getZoneAlertLevel(activeKey);
+      const generalLevel = getZoneAlertLevel('GENERAL');
+      state.alertLevel = generalLevel;
+
+      document.body.setAttribute('data-alert', generalLevel);
+
+      const selectedCfg = ALERT_CONFIGS[selectedZoneLevel];
+      const generalCfg = ALERT_CONFIGS[generalLevel];
+      document.getElementById('alertCodeTag').textContent = `${selectedCfg.code} // ${activeKey}`;
+      document.getElementById('sweepRateLabel').textContent = `${(generalCfg.sweepSpeed / 1.15).toFixed(1)}x`;
+
+      document.querySelectorAll('.alert-btn').forEach(btn => {
+        const isCurrent = btn.dataset.level === selectedZoneLevel;
+        const btnLvlCfg = ALERT_CONFIGS[btn.dataset.level];
+        btn.style.boxShadow = isCurrent ? `0 0 14px ${hexToRgba(btnLvlCfg.primary, 0.65)}` : 'none';
+        btn.style.borderWidth = isCurrent ? '2px' : '1px';
+      });
+
+      const catastropheZones = Object.entries(state.zoneAlerts)
+        .filter(([, lvl]) => lvl === 'TOTAL_CATASTROPHE')
+        .map(([k]) => k);
+      const breachZones = Object.entries(state.zoneAlerts)
+        .filter(([, lvl]) => lvl === 'SECURITY_BREACH')
+        .map(([k]) => k);
+
+      const banner = document.getElementById('emergencyBanner');
+      if (catastropheZones.length > 0) {
+        banner.classList.remove('hidden');
+        banner.classList.add('catastrophe-strobe');
+        banner.textContent = `⚠️ SCP LEVEL-5: TOTAL CATASTROPHE IN [${catastropheZones.join(', ')}] — OTHER ZONES INDEPENDENT ⚠️`;
+      } else if (breachZones.length > 0) {
+        banner.classList.remove('hidden', 'catastrophe-strobe');
+        banner.classList.add('bg-red-950/90', 'text-red-300');
+        banner.textContent = `⚠️ SCP LEVEL-4: SECURITY BREACH IN [${breachZones.join(', ')}] — WEAPONS FREE IN ZONE ⚠️`;
+      } else {
+        banner.classList.add('hidden');
+        banner.classList.remove('catastrophe-strobe');
+      }
+    }
+
+    function isDroneInAlertRange(drone) {
+      if (state.alertRange === 'GENERAL') return true;
+      if (state.alertRange === 'LOCAL') {
+        const d = Math.hypot(drone.x - state.localAlertCenter.x, drone.y - state.localAlertCenter.y);
+        return d <= state.localAlertCenter.radius;
+      }
+      if (state.alertRange === 'REGIONAL') {
+        const pad = AIRFIELDS[state.regionalPadIndex % AIRFIELDS.length];
+        const d = Math.hypot(drone.x - pad.x, drone.y - pad.y);
+        return d <= pad.zoneRadius;
+      }
+      return true;
+    }
+
+    function setAlertRange(range, forceCycleRegional = false) {
+      if (!['LOCAL', 'REGIONAL', 'GENERAL'].includes(range)) return;
+      if ((state.alertRange === 'REGIONAL' && range === 'REGIONAL') || forceCycleRegional) {
+        state.regionalPadIndex = (state.regionalPadIndex + 1) % AIRFIELDS.length;
+      } else if (range === 'REGIONAL') {
+        state.regionalPadIndex = 0;
+      }
+      state.alertRange = range;
+
+      const activeKey = getActiveZoneKey();
+      const zoneLvl = getZoneAlertLevel(activeKey);
+      const descEl = document.getElementById('alertRangeDesc');
+      const hintEl = document.getElementById('alertRangeHint');
+      if (range === 'LOCAL') {
+        if (descEl) descEl.textContent = `LOCAL [${zoneLvl}]`;
+        if (hintEl) hintEl.textContent = 'LOCAL: Click radar to move circle • Alerts apply ONLY inside LOCAL perimeter';
+        addLog(`📍 SELECTED LOCAL ZONE (${zoneLvl}) — Click radar to move perimeter`, 'info');
+      } else if (range === 'REGIONAL') {
+        const pad = AIRFIELDS[state.regionalPadIndex % AIRFIELDS.length];
+        if (descEl) descEl.textContent = `${pad.label} [${zoneLvl}]`;
+        if (hintEl) hintEl.textContent = `${pad.label}: Alerts apply ONLY to ${pad.label} • Press [TAB] to switch pads`;
+        audio.playLockOn();
+        addLog(`🛬 SELECTED ${pad.label} (${zoneLvl}) — Other zones remain independent`, 'info');
+      } else {
+        if (descEl) descEl.textContent = `GENERAL [${zoneLvl}]`;
+        if (hintEl) hintEl.textContent = 'GENERAL: Applies to open airspace outside overridden Local/Pad zones';
+        addLog(`🌐 SELECTED GENERAL AIRSPACE (${zoneLvl})`, 'info');
+      }
+
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        const active = btn.dataset.range === range;
+        btn.className = `range-btn tactical-btn py-1.5 px-1.5 rounded text-[10px] font-bold uppercase border ${
+          active
+            ? 'border-amber-300 bg-amber-900/70 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.35)]'
+            : 'border-white/15 bg-black/50 text-slate-400'
+        }`;
+      });
+
+      syncActiveAlertUI();
+    }
 
     function evaluateDefenseUnlocks() {
       let highestTier = 1;
@@ -932,7 +991,6 @@
         }
         updateInterceptorUI();
       }
-
       updateDefenseUnlockUI();
     }
 
@@ -969,16 +1027,6 @@
       }
     }
 
-    // Normalized radar coordinates: center is (0, 0), radius is 1.0
-    const AIRFIELDS = [
-      { id: 'PAD-ALPHA', label: 'PAD-ALPHA', x: -0.46, y: -0.46 },
-      { id: 'PAD-BRAVO', label: 'PAD-BRAVO', x: 0.46, y: 0.46 }
-    ];
-    const CORE_RADIUS = 0.18; // Inner restricted core zone
-
-    // =========================================================================
-    // 3. RDIA SERIAL GENERATOR & DRONE ENTITY FACTORY
-    // =========================================================================
     function generateRdiaSerial(type) {
       const rand4 = () => Math.floor(1000 + Math.random() * 9000);
       const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -999,7 +1047,6 @@
       if (type === 'ENEMY_ATTACK') {
         return `RDIA-ATK-${rand4()}-H${randDigit()}`;
       }
-      // ROGUE / UNREGISTERED
       const rogueStyles = [
         `RDIA-UNK-0000-X${randDigit()}`,
         `RDIA-ERR-${rand4()}-S!`,
@@ -1031,12 +1078,10 @@
         }
       }
 
-      // During an airspace lockdown ("Close the Sky"), compliant aircraft are barred from entering Sector-07
       if (state.skyClosed && !isHostileType(type) && !formationOffset) {
         return null;
       }
 
-      // Spawn along outer perimeter (radius = 0.98)
       const entryAngle = customEntryAngle !== null ? customEntryAngle : Math.random() * Math.PI * 2;
       let x = Math.cos(entryAngle) * 0.98;
       let y = Math.sin(entryAngle) * 0.98;
@@ -1060,7 +1105,6 @@
         transponderStatus = 'HOSTILE IFF // ENEMY';
         threatLevel = 'SEVERE ATTACK';
       } else if (type === 'ROGUE') {
-        // Rogue drones aim near or directly into the restricted inner core
         const offsetAngle = Math.random() * Math.PI * 2;
         const offsetDist = Math.random() * 0.12;
         targetX = Math.cos(offsetAngle) * offsetDist;
@@ -1071,7 +1115,6 @@
         transponderStatus = 'SPOOFED / INVALID';
         threatLevel = 'CRITICAL HOSTILE';
       } else if (type === 'VIP') {
-        // VIP crosses from one side to opposite quadrant avoiding dead-center
         const exitAngle = entryAngle + Math.PI + (Math.random() - 0.5) * 0.6;
         targetX = Math.cos(exitAngle) * 1.05;
         targetY = Math.sin(exitAngle) * 1.05;
@@ -1081,7 +1124,6 @@
         transponderStatus = 'PRIORITY VERIFIED';
         threatLevel = 'NONE (PRIORITY)';
       } else {
-        // Civilian chord path across outer/mid rings
         const exitAngle = entryAngle + (Math.PI * 0.65) + Math.random() * (Math.PI * 0.7);
         targetX = Math.cos(exitAngle) * 1.05;
         targetY = Math.sin(exitAngle) * 1.05;
@@ -1097,7 +1139,7 @@
       const drone = {
         id: `DRN-${nextEntityId++}`,
         serial: generateRdiaSerial(type),
-        type, // 'CIVILIAN' | 'VIP' | 'ROGUE' | 'ENEMY_ATTACK'
+        type,
         x,
         y,
         vx: Math.cos(heading) * speed,
@@ -1115,29 +1157,25 @@
         evasiveTimer: 0,
         trail: [],
         wobblePhase: Math.random() * Math.PI * 2,
-        lastPingAlpha: 1.0,
         targetedByInterceptor: false
       };
 
-      // If sky is already closed when compliant drone spawns, immediately divert it to land
       if (state.skyClosed && !isHostileType(drone.type)) {
         assignLandingPad(drone);
       }
 
       state.drones.push(drone);
 
-      if (type === 'ROGUE' && state.alertLevel !== 'ALL_CLEAR' && !formationOffset) {
-        addLog(`⚠️ ANOMALY DETECTED: ${drone.serial} [${drone.transponderStatus}]`, 'danger');
+      const zoneAlertAtSpawn = getAlertLevelAtPoint(drone.x, drone.y);
+      if (type === 'ROGUE' && zoneAlertAtSpawn !== 'ALL_CLEAR' && !formationOffset) {
+        addLog(`⚠️ ANOMALY DETECTED [${zoneAlertAtSpawn}]: ${drone.serial} [${drone.transponderStatus}]`, 'danger');
       }
       return drone;
     }
 
-    // =========================================================================
-    // 3B. RANDOM ENEMY SQUADRON WAVE & FRIENDLY-TURNED-ROGUE EVENTS
-    // =========================================================================
     function triggerEnemyWaveAttack() {
       if (state.gameOver) return;
-      const count = 3 + Math.floor(Math.random() * 3); // 3 to 5 enemy aircraft
+      const count = 3 + Math.floor(Math.random() * 3);
       const baseAngle = Math.random() * Math.PI * 2;
       const sectorDeg = Math.round(((baseAngle * 180) / Math.PI + 450) % 360);
 
@@ -1168,7 +1206,6 @@
         d => (d.type === 'CIVILIAN' || d.type === 'VIP') && Math.hypot(d.x, d.y) > 0.25 && Math.hypot(d.x, d.y) < 0.88
       );
       if (candidates.length === 0) {
-        // Spawn a civilian and immediately compromise it if none are mid-air
         const spawned = spawnDrone('CIVILIAN');
         if (!spawned) return;
         spawned.x *= 0.72;
@@ -1189,7 +1226,6 @@
       target.customHeading = null;
       target.speed = Math.max(target.speed, 0.042);
 
-      // Turn directly toward the restricted inner core
       target.heading = Math.atan2(-target.y, -target.x);
       target.vx = Math.cos(target.heading) * target.speed;
       target.vy = Math.sin(target.heading) * target.speed;
@@ -1205,10 +1241,11 @@
 
     function assignLandingPad(drone) {
       if (isHostileType(drone.type)) return false;
-      // Pick closest airfield
-      let bestPad = AIRFIELDS[0];
+      const friendlyPads = AIRFIELDS.filter(p => p.owner === 'FRIENDLY');
+      const pool = friendlyPads.length > 0 ? friendlyPads : AIRFIELDS;
+      let bestPad = pool[0];
       let bestDist = Infinity;
-      for (const pad of AIRFIELDS) {
+      for (const pad of pool) {
         const d = Math.hypot(pad.x - drone.x, pad.y - drone.y);
         if (d < bestDist) {
           bestDist = d;
@@ -1221,9 +1258,164 @@
       return true;
     }
 
-    // =========================================================================
-    // 4. MILITARY INTERCEPTOR DISPATCH LOGIC
-    // =========================================================================
+    function checkPadCaptureAndLiberation(dt) {
+      for (const pad of AIRFIELDS) {
+        const hostilesInZone = state.drones.filter(
+          d => isHostileType(d.type) && Math.hypot(d.x - pad.x, d.y - pad.y) <= pad.zoneRadius
+        );
+
+        if (pad.owner === 'FRIENDLY') {
+          if (hostilesInZone.length > 0) {
+            pad.captureProgress = Math.min(1, pad.captureProgress + dt * 0.14 * hostilesInZone.length);
+            if (pad.captureProgress >= 1) {
+              pad.owner = 'ENEMY';
+              pad.captureProgress = 1;
+              spawnFloatingAlert(pad.x, pad.y, `🏴 ${pad.label} CAPTURED BY ENEMY`, '#ef4444');
+              audio.playHijackGlitch();
+              addLog(`🏴 ZONE LOST: Hostile forces have captured ${pad.label}!`, 'danger');
+            }
+          } else {
+            pad.captureProgress = Math.max(0, pad.captureProgress - dt * 0.12);
+          }
+        } else if (pad.owner === 'ENEMY' && hostilesInZone.length === 0) {
+          pad.owner = 'FRIENDLY';
+          pad.captureProgress = 0;
+          state.score += 75;
+          spawnFloatingAlert(pad.x, pad.y, `🛡️ ${pad.label} RECLAIMED`, '#34d399');
+          audio.playLockOn();
+          addLog(`🛡️ ${pad.label} cleared of hostiles and reclaimed (+75 PTS)!`, 'success');
+          updateHudStats();
+        }
+      }
+    }
+
+    function updateRecoverySquadButtonUI() {
+      const btn = document.getElementById('launchRecoverySquadBtn');
+      const label = document.getElementById('launchRecoverySquadBtnText');
+      if (!btn || !label) return;
+
+      const capturedPads = AIRFIELDS.filter(p => p.owner === 'ENEMY');
+      if (state.recoverySquads.length > 0) {
+        btn.disabled = true;
+        const activeTarget = state.recoverySquads[0].targetPad.label;
+        label.textContent = `RECOVERY SQD -> ${activeTarget}`;
+      } else if (state.recoveryCooldown > 0) {
+        btn.disabled = true;
+        label.textContent = `RECOVERY REARMING (${(state.recoveryCooldown / 1000).toFixed(1)}s)`;
+      } else if (capturedPads.length === 0) {
+        btn.disabled = false;
+        label.textContent = 'DEPLOY RECOVERY SQUAD';
+      } else {
+        btn.disabled = false;
+        label.textContent = `DEPLOY RECOVERY SQUAD (${capturedPads.length} LOST)`;
+      }
+    }
+
+    function deployRecoverySquad() {
+      if (state.gameOver) return false;
+      if (state.recoverySquads.length > 0) {
+        addLog(`RECOVERY SQUAD ALREADY DEPLOYED TO ${state.recoverySquads[0].targetPad.label}`, 'warn');
+        return false;
+      }
+      if (state.recoveryCooldown > 0) {
+        addLog(`RECOVERY SQUAD STILL REARMING (${(state.recoveryCooldown / 1000).toFixed(1)}s)`, 'warn');
+        return false;
+      }
+
+      const capturedPads = AIRFIELDS.filter(p => p.owner === 'ENEMY');
+      if (capturedPads.length === 0) {
+        addLog(`NO CAPTURED PADS TO RECLAIM — ALL 4 PADS ARE FRIENDLY`, 'warn');
+        return false;
+      }
+
+      let targetPad = capturedPads[0];
+      if (state.alertRange === 'REGIONAL') {
+        const selectedPad = AIRFIELDS[state.regionalPadIndex % AIRFIELDS.length];
+        if (selectedPad && selectedPad.owner === 'ENEMY') {
+          targetPad = selectedPad;
+        }
+      }
+
+      const squadId = `RCV-${nextEntityId++}`;
+      const squadObj = {
+        id: squadId,
+        targetPad,
+        progress: 0,
+        securing: false
+      };
+      state.recoverySquads.push(squadObj);
+      state.recoveryCooldown = 12000;
+
+      const callsigns = [
+        { dx: 0, dy: -0.025, callsign: 'RCV-1' },
+        { dx: -0.025, dy: 0.02, callsign: 'RCV-2' },
+        { dx: 0.025, dy: 0.02, callsign: 'RCV-3' }
+      ];
+
+      callsigns.forEach(unit => {
+        state.interceptors.push({
+          id: `RCVU-${nextEntityId++}`,
+          slotIndex: -1,
+          isRecovery: true,
+          squadId,
+          targetPad,
+          callsign: unit.callsign,
+          serial: `RDIA-MIL-${unit.callsign}-RCV`,
+          x: unit.dx,
+          y: unit.dy,
+          offsetX: unit.dx,
+          offsetY: unit.dy,
+          speed: 0.135,
+          heading: Math.atan2(targetPad.y - unit.dy, targetPad.x - unit.dx),
+          targetId: null,
+          reengageTimer: 0,
+          trail: []
+        });
+      });
+
+      audio.playScramble();
+      spawnFloatingAlert(targetPad.x, targetPad.y, `🚁 RECOVERY SQUAD INBOUND`, '#2dd4bf');
+      addLog(`🚁 RECOVERY SQUAD (RCV-1/2/3) DISPATCHED FROM CORE TO RECLAIM ${targetPad.label}!`, 'info');
+      updateRecoverySquadButtonUI();
+      return true;
+    }
+
+    function recapturePads() {
+      const capturedPads = AIRFIELDS.filter(p => p.owner === 'ENEMY');
+      if (capturedPads.length === 0) {
+        addLog(`ALL PADS (ALPHA, BRAVO, CHARLIE, DELTA) ARE ALREADY FRIENDLY`, 'info');
+        return false;
+      }
+
+      let reclaimedCount = 0;
+      for (const pad of capturedPads) {
+        const remainingHostiles = state.drones.filter(
+          d => isHostileType(d.type) && Math.hypot(d.x - pad.x, d.y - pad.y) <= pad.zoneRadius * 1.15
+        );
+        if (remainingHostiles.length === 0) {
+          pad.owner = 'FRIENDLY';
+          pad.captureProgress = 0;
+          reclaimedCount++;
+          spawnFloatingAlert(pad.x, pad.y, `🛡️ ${pad.label} RECAPTURED`, '#34d399');
+        } else {
+          const slotIndex = getAvailableInterceptorSlot();
+          if (slotIndex !== -1) {
+            dispatchInterceptor(remainingHostiles[0]);
+          }
+        }
+      }
+
+      if (reclaimedCount > 0) {
+        state.score += reclaimedCount * 100;
+        audio.playLockOn();
+        addLog(`🛡️ RECAPTURED ${reclaimedCount} PAD ZONE(S) (+${reclaimedCount * 100} PTS)!`, 'success');
+        updateHudStats();
+      } else {
+        addLog(`⚠️ Hostiles still occupying captured pad(s) — interceptors tasked to clear zone!`, 'warn');
+      }
+      return true;
+    }
+
     function getAvailableInterceptorSlot() {
       for (let i = 0; i < state.maxInterceptors; i++) {
         const activeInSlot = state.interceptors.some(intc => intc.slotIndex === i);
@@ -1260,7 +1452,7 @@
         speed: baseSpeed,
         heading: Math.atan2(targetDrone.y, targetDrone.x),
         targetId: targetDrone.id,
-        reengageTimer: 0, // Used when an intercept fails (25% chance) and interceptor circles back
+        reengageTimer: 0,
         trail: []
       });
 
@@ -1307,7 +1499,9 @@
         return false;
       }
 
-      const homePad = AIRFIELDS[Math.floor(Math.random() * AIRFIELDS.length)];
+      const friendlyPads = AIRFIELDS.filter(p => p.owner === 'FRIENDLY');
+      const padPool = friendlyPads.length > 0 ? friendlyPads : AIRFIELDS;
+      const homePad = padPool[Math.floor(Math.random() * padPool.length)];
       const squadId = `SQD-${nextEntityId++}`;
       state.friendlySquadrons.push({ id: squadId, homePad });
       state.squadronCooldown = state.unlockedTier >= 3 ? 10000 : 15000;
@@ -1355,7 +1549,6 @@
     }
 
     function scrambleAllInterceptors() {
-      // Prioritize hostile/rogue drones first
       const hostiles = state.drones.filter(d => isHostileType(d.type) && !d.targetedByInterceptor);
       let launched = 0;
 
@@ -1372,9 +1565,6 @@
       }
     }
 
-    // =========================================================================
-    // 5. AIRSPACE LOCKDOWN ("CLOSE THE SKY") & SCP ALERT LEVELS
-    // =========================================================================
     function toggleCloseSky(forceState = null) {
       const nextState = forceState !== null ? forceState : !state.skyClosed;
       state.skyClosed = nextState;
@@ -1395,12 +1585,12 @@
         for (const d of state.drones) {
           if (isHostileType(d.type)) {
             nonCompliantCount++;
-          } else {
+          } else if (isDroneInAlertRange(d)) {
             assignLandingPad(d);
             compliantCount++;
           }
         }
-        addLog(`🛑 SKY CLOSED: ${compliantCount} compliant UAVs ordered to land. ${nonCompliantCount} non-compliant targets ignoring order!`, 'warn');
+        addLog(`🛑 SKY CLOSED [${state.alertRange}]: ${compliantCount} compliant UAVs ordered to land. ${nonCompliantCount} hostiles ignoring order!`, 'warn');
         audio.playTone(520, 'sawtooth', 0.25, 0.08, 360);
       } else {
         btn.classList.add('bg-amber-950/60', 'border-amber-400/60', 'text-amber-200');
@@ -1422,127 +1612,142 @@
 
     function setAlertLevel(level) {
       if (!ALERT_CONFIGS[level]) return;
-      state.alertLevel = level;
-      document.body.setAttribute('data-alert', level);
+      const zoneKey = getActiveZoneKey();
+      state.zoneAlerts[zoneKey] = level;
 
       const cfg = ALERT_CONFIGS[level];
-      document.getElementById('alertCodeTag').textContent = cfg.code;
-      document.getElementById('sweepRateLabel').textContent = `${(cfg.sweepSpeed / 1.15).toFixed(1)}x`;
-
-      // Highlight active button
-      document.querySelectorAll('.alert-btn').forEach(btn => {
-        const isCurrent = btn.dataset.level === level;
-        btn.style.boxShadow = isCurrent ? `0 0 14px var(--radar-primary-glow)` : 'none';
-        btn.style.borderWidth = isCurrent ? '2px' : '1px';
-      });
-
-      // Handle Emergency Strobe Banner
-      const banner = document.getElementById('emergencyBanner');
-      if (level === 'TOTAL_CATASTROPHE') {
-        banner.classList.remove('hidden');
-        banner.classList.add('catastrophe-strobe');
-        banner.textContent = '⚠️ SCP LEVEL-5: TOTAL CATASTROPHE — SKY CLOSED — ALL INTERCEPTORS SCRAMBLED ⚠️';
-
-        // Automatic Protocol: Close sky + launch all military interceptors
-        toggleCloseSky(true);
-        scrambleAllInterceptors();
-        addLog(`🚨 TOTAL CATASTROPHE DECLARED: Full airspace lockdown & all-squadron scramble executed!`, 'danger');
-      } else if (level === 'SECURITY_BREACH') {
-        banner.classList.remove('hidden', 'catastrophe-strobe');
-        banner.classList.add('bg-red-950/90', 'text-red-300');
-        banner.textContent = '⚠️ SCP LEVEL-4: SECURITY BREACH — HOSTILE INTRUSION CONFIRMED — WEAPONS FREE ⚠️';
-        addLog(`🚨 ALERT ESCALATED TO SECURITY BREACH (${cfg.code})`, 'danger');
-      } else {
-        banner.classList.add('hidden');
-        banner.classList.remove('catastrophe-strobe');
-        addLog(`📡 SCP ALERT STATUS SET TO ${cfg.name} (${cfg.code})`, 'info');
+      const descEl = document.getElementById('alertRangeDesc');
+      if (descEl) {
+        descEl.textContent = `${zoneKey} [${level}]`;
       }
 
-      audio.playAlertChange(level);
+      syncActiveAlertUI();
+
+      if (level === 'TOTAL_CATASTROPHE') {
+        let groundedInZone = 0;
+        let scrambledInZone = 0;
+        for (const d of state.drones) {
+          if (!isDroneInAlertRange(d)) continue;
+          if (isHostileType(d.type)) {
+            if (!d.targetedByInterceptor && dispatchInterceptor(d)) {
+              scrambledInZone++;
+            }
+          } else {
+            d.landingPad = null;
+            d.customHeading = null;
+            d.orbitAngle = Math.atan2(d.y - state.localAlertCenter.y, d.x - state.localAlertCenter.x);
+            d.directive = `HOLDING ORBIT (${zoneKey} CATASTROPHE)`;
+            groundedInZone++;
+          }
+        }
+        if (zoneKey === 'GENERAL') {
+          toggleCloseSky(true);
+        }
+        addLog(`🚨 ${zoneKey} SET TO TOTAL CATASTROPHE (${cfg.code}): ${groundedInZone} friendly UAVs circling in hold & ${scrambledInZone} interceptors scrambled in ${zoneKey} ONLY!`, 'danger');
+      } else if (level === 'SECURITY_BREACH') {
+        addLog(`🚨 ${zoneKey} ESCALATED TO SECURITY BREACH (${cfg.code}) — Other zones unaffected`, 'danger');
+      } else {
+        addLog(`📡 ${zoneKey} ALERT STATUS SET TO ${cfg.name} (${cfg.code})`, 'info');
+      }
+
+      const anyCatastrophe = Object.values(state.zoneAlerts).includes('TOTAL_CATASTROPHE');
+      if (anyCatastrophe) {
+        audio.startSiren();
+      } else {
+        audio.playAlertChange(level);
+      }
     }
 
-    // =========================================================================
-    // 5B. COLLISION TRAJECTORY DETECTION (CLOSEST POINT OF APPROACH)
-    // =========================================================================
     function detectCollisionTrajectories() {
-      const lookaheadSec = 6.5;
-      const dangerDistThreshold = 0.068; // Normalized radar separation minimum
-      const actualImpactDist = 0.024;
-
-      for (const d of state.drones) {
-        d.collisionRisk = false;
-      }
+      const lookaheadSec = 4.5;
+      const collisionThreshold = 0.055;
       const pairs = [];
 
+      state.drones.forEach(d => {
+        d.collisionRisk = false;
+      });
+
       for (let i = 0; i < state.drones.length; i++) {
-        const a = state.drones[i];
         for (let j = i + 1; j < state.drones.length; j++) {
+          const a = state.drones[i];
           const b = state.drones[j];
 
-          // Relative position & velocity
           const rx = b.x - a.x;
           const ry = b.y - a.y;
-          const rvx = b.vx - a.vx;
-          const rvy = b.vy - a.vy;
-          const rvSq = rvx * rvx + rvy * rvy;
+          const dvx = b.vx - a.vx;
+          const dvy = b.vy - a.vy;
+          const dv2 = dvx * dvx + dvy * dvy;
 
-          // Check immediate mid-air physical collision
-          const currentDist = Math.hypot(rx, ry);
-          if (currentDist < actualImpactDist) {
-            pairs.push({ a, b, impactNow: true, ix: (a.x + b.x) / 2, iy: (a.y + b.y) / 2 });
-            continue;
+          let tCpa = 0;
+          if (dv2 > 1e-7) {
+            tCpa = -(rx * dvx + ry * dvy) / dv2;
           }
 
-          if (rvSq < 0.000001) continue;
-
-          // Time to Closest Point of Approach (CPA)
-          const tCpa = -(rx * rvx + ry * rvy) / rvSq;
           if (tCpa > 0 && tCpa <= lookaheadSec) {
-            const cpaX = rx + rvx * tCpa;
-            const cpaY = ry + rvy * tCpa;
-            const minSep = Math.hypot(cpaX, cpaY);
+            const cpaX = rx + dvx * tCpa;
+            const cpaY = ry + dvy * tCpa;
+            const minDist = Math.hypot(cpaX, cpaY);
 
-            if (minSep < dangerDistThreshold) {
+            if (minDist <= collisionThreshold) {
               a.collisionRisk = true;
               b.collisionRisk = true;
-              const ix = (a.x + a.vx * tCpa + b.x + b.vx * tCpa) / 2;
-              const iy = (a.y + a.vy * tCpa + b.y + b.vy * tCpa) / 2;
-              pairs.push({ a, b, impactNow: false, tCpa, ix, iy });
+              pairs.push({
+                a,
+                b,
+                tCpa,
+                ix: (a.x + a.vx * tCpa + b.x + b.vx * tCpa) * 0.5,
+                iy: (a.y + a.vy * tCpa + b.y + b.vy * tCpa) * 0.5
+              });
             }
           }
         }
       }
 
       state.collisionPairs = pairs;
-
-      const collisionBanner = document.getElementById('collisionBanner');
+      const banner = document.getElementById('collisionBanner');
       if (pairs.length > 0) {
-        collisionBanner.classList.remove('hidden');
-        if (performance.now() - state.lastCollisionBeepTime > 2400) {
+        banner.classList.remove('hidden');
+        const now = performance.now();
+        if (now - state.lastCollisionBeepTime > 3200) {
+          state.lastCollisionBeepTime = now;
           audio.playCollisionBeep();
-          state.lastCollisionBeepTime = performance.now();
         }
       } else {
-        collisionBanner.classList.add('hidden');
+        banner.classList.add('hidden');
       }
     }
 
-    // =========================================================================
-    // 6. SIMULATION UPDATE LOOP
-    // =========================================================================
     function updateSimulation(dtMs) {
       if (state.gameOver || state.paused) return;
+
+      const now = performance.now();
       const dt = dtMs / 1000;
       const cfg = ALERT_CONFIGS[state.alertLevel];
 
-      // 1. Advance Radar Sweep
-      const prevAngle = state.sweepAngle;
+      const prevSweep = state.sweepAngle;
       state.sweepAngle = (state.sweepAngle + cfg.sweepSpeed * dt) % (Math.PI * 2);
-      if (state.sweepAngle < prevAngle) {
+      if (state.sweepAngle < prevSweep) {
         audio.playSweepPing(state.alertLevel);
       }
 
-      // 1B. Update Friendly Strike Squadron Cooldown
+      if (now - state.lastSpawnTime >= cfg.spawnInterval) {
+        state.lastSpawnTime = now;
+        if (state.drones.length < 18) {
+          spawnDrone();
+        }
+      }
+
+      let cooldownChanged = false;
+      for (let i = 0; i < state.interceptorCooldowns.length; i++) {
+        if (state.interceptorCooldowns[i] > 0) {
+          state.interceptorCooldowns[i] = Math.max(0, state.interceptorCooldowns[i] - dtMs);
+          cooldownChanged = true;
+        }
+      }
+      if (cooldownChanged) {
+        updateInterceptorUI();
+      }
+
       if (state.squadronCooldown > 0) {
         state.squadronCooldown = Math.max(0, state.squadronCooldown - dtMs);
         updateSquadronButtonUI();
@@ -1551,48 +1756,59 @@
         state.friendlySquadrons = [];
         updateSquadronButtonUI();
       }
+      if (state.recoveryCooldown > 0) {
+        state.recoveryCooldown = Math.max(0, state.recoveryCooldown - dtMs);
+        updateRecoverySquadButtonUI();
+      }
 
-      // 2. Update Interceptor Cooldowns
-      let cooldownChanged = false;
-      for (let i = 0; i < state.interceptorCooldowns.length; i++) {
-        if (state.interceptorCooldowns[i] > 0) {
-          state.interceptorCooldowns[i] = Math.max(0, state.interceptorCooldowns[i] - dtMs);
-          cooldownChanged = true;
+      // Process Recovery Squad zone liberation progress
+      for (let r = state.recoverySquads.length - 1; r >= 0; r--) {
+        const rSquad = state.recoverySquads[r];
+        const pad = rSquad.targetPad;
+        const units = state.interceptors.filter(i => i.isRecovery && i.squadId === rSquad.id);
+
+        if (units.length === 0) {
+          state.recoverySquads.splice(r, 1);
+          updateRecoverySquadButtonUI();
+          continue;
         }
-      }
-      if (cooldownChanged) updateInterceptorUI();
 
-      // 3. Spawn New Drones Periodically
-      const now = performance.now();
-      if (now - state.lastSpawnTime >= cfg.spawnInterval) {
-        state.lastSpawnTime = now;
-        spawnDrone();
-      }
-
-      // 3A-2. Tier 4 Automated Core SAM Point-Defense Battery
-      if (state.samBatteriesEnabled) {
-        if (state.samCooldown > 0) {
-          state.samCooldown = Math.max(0, state.samCooldown - dtMs);
-        } else {
-          const dangerHostile = state.drones.find(d => isHostileType(d.type) && Math.hypot(d.x, d.y) < 0.44);
-          if (dangerHostile) {
-            const idx = state.drones.findIndex(d => d.id === dangerHostile.id);
-            if (idx !== -1) {
-              state.samCooldown = 3600;
+        const onStationUnits = units.filter(u => Math.hypot(u.x - pad.x, u.y - pad.y) <= pad.zoneRadius * 0.85);
+        if (onStationUnits.length > 0) {
+          rSquad.securing = true;
+          for (let di = state.drones.length - 1; di >= 0; di--) {
+            const d = state.drones[di];
+            if (isHostileType(d.type) && Math.hypot(d.x - pad.x, d.y - pad.y) <= pad.zoneRadius * 1.1) {
+              spawnExplosion(d.x, d.y, '#2dd4bf');
+              audio.playInterceptExplosion();
               state.score += 100;
               state.neutralizedCount += 1;
-              spawnExplosion(dangerHostile.x, dangerHostile.y, '#34d399');
-              spawnFloatingAlert(dangerHostile.x, dangerHostile.y, `🎯 CORE SAM INTERCEPT`, '#34d399');
-              audio.playInterceptExplosion();
-              addLog(`🎯 CORE POINT-DEFENSE SAM intercepted ${dangerHostile.serial} (+100 PTS)!`, 'success');
-              removeDroneAtIndex(idx);
+              addLog(`🚁 RECOVERY SQUAD cleared hostile ${d.serial} over ${pad.label} (+100 PTS)!`, 'success');
+              removeDroneAtIndex(di);
               updateHudStats();
             }
+          }
+
+          rSquad.progress = Math.min(1, rSquad.progress + dt * 0.28);
+          pad.captureProgress = Math.max(0, 1 - rSquad.progress);
+
+          if (rSquad.progress >= 1 || pad.owner === 'FRIENDLY') {
+            pad.owner = 'FRIENDLY';
+            pad.captureProgress = 0;
+            state.score += 150;
+            spawnExplosion(pad.x, pad.y, '#2dd4bf');
+            spawnFloatingAlert(pad.x, pad.y, `🛡️ ${pad.label} RECOVERED (+150)`, '#2dd4bf');
+            audio.playLockOn();
+            addLog(`🛡️ RECOVERY SQUAD SECURED & RECLAIMED ${pad.label} (+150 PTS)!`, 'success');
+            updateHudStats();
+
+            state.interceptors = state.interceptors.filter(i => !(i.isRecovery && i.squadId === rSquad.id));
+            state.recoverySquads.splice(r, 1);
+            updateRecoverySquadButtonUI();
           }
         }
       }
 
-      // 3B. Random Enemy Squadron Attack Waves & Friendly-Gone-Rogue Events
       if (now - state.lastWaveTime >= 16500) {
         state.lastWaveTime = now;
         if (Math.random() < 0.62) {
@@ -1607,11 +1823,9 @@
         }
       }
 
-      // 4. Update Drones
       for (let i = state.drones.length - 1; i >= 0; i--) {
         const d = state.drones[i];
 
-        // Record motion trail
         d.trail.push({ x: d.x, y: d.y, alpha: 0.7 });
         if (d.trail.length > 14) d.trail.shift();
         d.trail.forEach(pt => (pt.alpha *= 0.9));
@@ -1632,6 +1846,18 @@
             continue;
           }
           d.heading = Math.atan2(dy, dx);
+        } else if (!isHostileType(d.type) && getAlertLevelAtPoint(d.x, d.y) === 'TOTAL_CATASTROPHE') {
+          const centerX = state.alertRange === 'LOCAL' ? state.localAlertCenter.x : 0;
+          const centerY = state.alertRange === 'LOCAL' ? state.localAlertCenter.y : 0;
+          const orbitRadius = 0.24;
+          const dx = d.x - centerX;
+          const dy = d.y - centerY;
+          const currentR = Math.hypot(dx, dy);
+          const angle = Math.atan2(dy, dx);
+          const radialCorrection = Math.max(-0.55, Math.min(0.55, (orbitRadius - currentR) * 2.2));
+          const tangentHeading = angle + Math.PI / 2 + radialCorrection;
+          d.heading = tangentHeading;
+          d.directive = 'HOLDING ORBIT // CATASTROPHE';
         } else if (d.customHeading !== null && d.customHeading !== undefined) {
           d.heading = d.customHeading;
         } else if (d.evasiveTimer <= 0 && !isHostileType(d.type)) {
@@ -1644,7 +1870,6 @@
         d.x += d.vx * dt;
         d.y += d.vy * dt;
 
-        // Check Restricted Core Breach for Rogue / Enemy Attack aircraft
         const distFromCore = Math.hypot(d.x, d.y);
         if (isHostileType(d.type) && distFromCore <= CORE_RADIUS) {
           const damage = d.type === 'ENEMY_ATTACK' ? 22 : 16;
@@ -1662,7 +1887,6 @@
           continue;
         }
 
-        // Remove drones that exit outer radar boundary (radius > 1.12)
         if (Math.hypot(d.x, d.y) > 1.12) {
           if (!isHostileType(d.type)) {
             state.score += 15;
@@ -1672,10 +1896,9 @@
         }
       }
 
-      // 4B. Detect Closest-Point-of-Approach Collision Trajectories
+      checkPadCaptureAndLiberation(dt);
       detectCollisionTrajectories();
 
-      // 5. Update Military Interceptors
       for (let i = state.interceptors.length - 1; i >= 0; i--) {
         const intc = state.interceptors[i];
         intc.trail.push({ x: intc.x, y: intc.y, alpha: 0.85 });
@@ -1684,7 +1907,25 @@
 
         let target = state.drones.find(d => d.id === intc.targetId);
 
-        // Squadron wingmen automatically acquire the next nearest hostile target if their primary target is neutralized!
+        if (intc.isRecovery) {
+          const destX = intc.targetPad.x + (intc.offsetX || 0);
+          const destY = intc.targetPad.y + (intc.offsetY || 0);
+          const dx = destX - intc.x;
+          const dy = destY - intc.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist > 0.025) {
+            intc.heading = Math.atan2(dy, dx);
+            intc.x += Math.cos(intc.heading) * intc.speed * dt;
+            intc.y += Math.sin(intc.heading) * intc.speed * dt;
+          } else {
+            intc.heading += 2.6 * dt;
+            intc.x = intc.targetPad.x + Math.cos(intc.heading) * 0.055;
+            intc.y = intc.targetPad.y + Math.sin(intc.heading) * 0.055;
+          }
+          continue;
+        }
+
         if (!target && intc.isSquadron) {
           const nextHostile = state.drones
             .filter(d => isHostileType(d.type))
@@ -1697,7 +1938,6 @@
         }
 
         if (!target) {
-          // Target already gone; return interceptor to base (or home pad for squadron)
           const homeX = intc.homePad ? intc.homePad.x : 0;
           const homeY = intc.homePad ? intc.homePad.y : 0;
           const dx = homeX - intc.x;
@@ -1723,7 +1963,6 @@
 
         if (intc.reengageTimer > 0) {
           intc.reengageTimer = Math.max(0, intc.reengageTimer - dtMs);
-          // Circle wide during evasive recovery
           intc.heading += 3.2 * dt;
           intc.x += Math.cos(intc.heading) * intc.speed * 0.85 * dt;
           intc.y += Math.sin(intc.heading) * intc.speed * 0.85 * dt;
@@ -1737,7 +1976,6 @@
         intc.x += Math.cos(intc.heading) * intc.speed * dt;
         intc.y += Math.sin(intc.heading) * intc.speed * dt;
 
-        // Intercept engagement check (25% chance of intercept failure)
         if (dist < 0.036) {
           const interceptSucceeded = Math.random() >= 0.25;
 
@@ -1778,7 +2016,6 @@
         }
       }
 
-      // 6. Update Explosions & Floating Alerts
       for (let i = state.explosions.length - 1; i >= 0; i--) {
         const ex = state.explosions[i];
         ex.radius += dt * 0.35;
@@ -1818,9 +2055,6 @@
       state.floatingAlerts.push({ x, y, text, color, alpha: 1.0 });
     }
 
-    // =========================================================================
-    // 7. RADAR CANVAS RENDERING ENGINE
-    // =========================================================================
     const canvas = document.getElementById('radarCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -1836,24 +2070,12 @@
     }
 
     function normToCanvas(nx, ny, cx, cy, maxR) {
-      return {
-        px: cx + nx * maxR,
-        py: cy + ny * maxR
-      };
-    }
-
-    function canvasToNorm(px, py, cx, cy, maxR) {
-      return {
-        nx: (px - cx) / maxR,
-        ny: (py - cy) / maxR
-      };
+      return { px: cx + nx * maxR, py: cy + ny * maxR };
     }
 
     function hexToRgba(hex, alpha) {
       const clean = hex.replace('#', '');
-      const full = clean.length === 3
-        ? clean.split('').map(c => c + c).join('')
-        : clean;
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
       const num = parseInt(full, 16);
       const r = (num >> 16) & 255;
       const g = (num >> 8) & 255;
@@ -1869,81 +2091,152 @@
       const cy = h / 2;
       const maxR = Math.min(w, h) * 0.465;
 
-      const primaryColor = ALERT_CONFIGS[state.alertLevel].primary;
+      const generalLevel = getZoneAlertLevel('GENERAL');
+      const primaryColor = ALERT_CONFIGS[generalLevel].primary;
 
       ctx.clearRect(0, 0, w, h);
 
-      // Circular Radar Scope Clip
+      // Radar Background & Range Rings
+      const bgGrad = ctx.createRadialGradient(cx, cy, maxR * 0.05, cx, cy, maxR);
+      bgGrad.addColorStop(0, hexToRgba(primaryColor, 0.12));
+      bgGrad.addColorStop(0.7, 'rgba(3, 10, 8, 0.85)');
+      bgGrad.addColorStop(1, 'rgba(1, 5, 4, 0.98)');
+      ctx.fillStyle = bgGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
       ctx.clip();
 
-      // Radar Background Radial Gradient
-      const bgGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, maxR);
-      bgGrad.addColorStop(0, hexToRgba(primaryColor, 0.14));
-      bgGrad.addColorStop(0.65, 'rgba(3, 10, 8, 0.85)');
-      bgGrad.addColorStop(1, 'rgba(1, 5, 4, 0.96)');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Range Rings (25%, 50%, 75%, 100%)
-      [0.25, 0.5, 0.75, 1.0].forEach((frac, idx) => {
-        ctx.strokeStyle = hexToRgba(primaryColor, idx === 3 ? 0.55 : 0.22);
-        ctx.lineWidth = idx === 3 ? 1.8 : 1;
+      // Concentric Range Rings & Crosshairs
+      ctx.strokeStyle = hexToRgba(primaryColor, 0.22);
+      ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75, 1.0].forEach(ratio => {
         ctx.beginPath();
-        ctx.arc(cx, cy, maxR * frac, 0, Math.PI * 2);
+        ctx.arc(cx, cy, maxR * ratio, 0, Math.PI * 2);
         ctx.stroke();
       });
 
-      // Crosshairs & Degree Radials
-      ctx.strokeStyle = hexToRgba(primaryColor, 0.14);
-      ctx.lineWidth = 1;
-      for (let deg = 0; deg < 360; deg += 30) {
-        const rad = (deg * Math.PI) / 180;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(rad) * maxR, cy + Math.sin(rad) * maxR);
-        ctx.stroke();
-      }
+      ctx.beginPath();
+      ctx.moveTo(cx - maxR, cy);
+      ctx.lineTo(cx + maxR, cy);
+      ctx.moveTo(cx, cy - maxR);
+      ctx.lineTo(cx, cy + maxR);
+      ctx.stroke();
 
-      // Restricted Inner Core Zone
+      // Restricted Central Core Zone
       const corePxR = maxR * CORE_RADIUS;
-      ctx.fillStyle = state.alertLevel === 'TOTAL_CATASTROPHE' || state.alertLevel === 'SECURITY_BREACH'
-        ? 'rgba(239, 68, 68, 0.18)'
-        : 'rgba(245, 158, 11, 0.08)';
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
-      ctx.setLineDash([4, 4]);
-      ctx.lineWidth = 1.3;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.arc(cx, cy, corePxR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.75)';
+      ctx.fillStyle = 'rgba(252, 165, 165, 0.85)';
       ctx.font = 'bold 9px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('CORE', cx, cy + 14);
+      ctx.fillText('CORE', cx, cy + 3);
 
-      // Landing Pads (PAD-ALPHA & PAD-BRAVO)
-      AIRFIELDS.forEach(pad => {
+      // Landing Pads (ALPHA, BRAVO, CHARLIE, DELTA) + Individual Pad Alert Rings
+      AIRFIELDS.forEach((pad, idx) => {
         const { px, py } = normToCanvas(pad.x, pad.y, cx, cy, maxR);
-        ctx.strokeStyle = state.skyClosed ? '#fbbf24' : 'rgba(52, 211, 153, 0.55)';
-        ctx.lineWidth = 1.4;
+        const padZonePxR = maxR * pad.zoneRadius;
+        const padAlertLvl = getZoneAlertLevel(pad.id);
+        const padAlertCfg = ALERT_CONFIGS[padAlertLvl];
+        const isSelectedPad = state.alertRange === 'REGIONAL' && state.regionalPadIndex % AIRFIELDS.length === idx;
+
+        if (padAlertLvl !== 'ALL_CLEAR' || isSelectedPad) {
+          const ringColor = padAlertLvl !== 'ALL_CLEAR' ? padAlertCfg.primary : '#fbbf24';
+          ctx.save();
+          ctx.fillStyle = hexToRgba(ringColor, padAlertLvl !== 'ALL_CLEAR' ? 0.16 : 0.08);
+          ctx.strokeStyle = ringColor;
+          ctx.lineWidth = isSelectedPad ? 2.4 : 1.8;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(px, py, padZonePxR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = ringColor;
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          const tagText = padAlertLvl !== 'ALL_CLEAR'
+            ? `${pad.label}: ${padAlertCfg.name}`
+            : `SELECTED: ${pad.label}`;
+          ctx.fillText(tagText, px, py - padZonePxR - 5);
+        }
+
+        if (pad.captureProgress > 0 && pad.owner === 'FRIENDLY') {
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(px, py, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pad.captureProgress);
+          ctx.stroke();
+        }
+
+        const activeRecovery = state.recoverySquads.find(r => r.targetPad.id === pad.id);
+        if (activeRecovery && activeRecovery.securing) {
+          ctx.strokeStyle = '#2dd4bf';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(px, py, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * activeRecovery.progress);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = pad.owner === 'ENEMY' ? '#ef4444' : (state.skyClosed ? '#fbbf24' : 'rgba(52, 211, 153, 0.55)');
+        ctx.lineWidth = pad.owner === 'ENEMY' ? 2 : 1.4;
         ctx.strokeRect(px - 9, py - 9, 18, 18);
-        ctx.fillStyle = state.skyClosed ? '#fde68a' : 'rgba(167, 243, 208, 0.8)';
+        ctx.fillStyle = pad.owner === 'ENEMY' ? '#fca5a5' : (state.skyClosed ? '#fde68a' : 'rgba(167, 243, 208, 0.8)');
         ctx.font = 'bold 9px "JetBrains Mono", monospace';
-        ctx.fillText(pad.label, px, py + 19);
+        ctx.textAlign = 'center';
+        ctx.fillText(pad.owner === 'ENEMY' ? `${pad.label} [ENEMY]` : pad.label, px, py + 19);
       });
+
+      // LOCAL Alert Range Circle (persistent if elevated, or visible when LOCAL mode active)
+      const localAlertLvl = getZoneAlertLevel('LOCAL');
+      const localAlertCfg = ALERT_CONFIGS[localAlertLvl];
+      if (state.alertRange === 'LOCAL' || localAlertLvl !== 'ALL_CLEAR') {
+        const locCenter = normToCanvas(state.localAlertCenter.x, state.localAlertCenter.y, cx, cy, maxR);
+        const locRadiusPx = maxR * state.localAlertCenter.radius;
+        const locColor = localAlertLvl !== 'ALL_CLEAR' ? localAlertCfg.primary : '#fbbf24';
+        ctx.save();
+        ctx.fillStyle = hexToRgba(locColor, localAlertLvl !== 'ALL_CLEAR' ? 0.16 : 0.1);
+        ctx.strokeStyle = locColor;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(locCenter.px, locCenter.py, locRadiusPx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = locColor;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(locCenter.px - 6, locCenter.py);
+        ctx.lineTo(locCenter.px + 6, locCenter.py);
+        ctx.moveTo(locCenter.px, locCenter.py - 6);
+        ctx.lineTo(locCenter.px, locCenter.py + 6);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = locColor;
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        const locLabel = localAlertLvl !== 'ALL_CLEAR' ? `LOCAL: ${localAlertCfg.name}` : 'LOCAL ALERT ZONE';
+        ctx.fillText(locLabel, locCenter.px, locCenter.py - locRadiusPx - 5);
+      }
 
       // Radar Sweep Cone & Leading Beam
       const sweepSpread = 0.52;
-      const coneGrad = ctx.createConicGradient(state.sweepAngle - sweepSpread, cx, cy);
-      coneGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      coneGrad.addColorStop(0.85, hexToRgba(primaryColor, 0.06));
-      coneGrad.addColorStop(1, hexToRgba(primaryColor, 0.28));
-
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(cx, cy);
@@ -1953,7 +2246,6 @@
       ctx.fill();
       ctx.restore();
 
-      // Leading Sweep Line
       ctx.strokeStyle = hexToRgba(primaryColor, 0.92);
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1961,7 +2253,7 @@
       ctx.lineTo(cx + Math.cos(state.sweepAngle) * maxR, cy + Math.sin(state.sweepAngle) * maxR);
       ctx.stroke();
 
-      // Draw Projected Collision Conflict Markers & Dashed Paths
+      // Projected Collision Conflict Markers
       state.collisionPairs.forEach(pair => {
         const pA = normToCanvas(pair.a.x, pair.a.y, cx, cy, maxR);
         const pB = normToCanvas(pair.b.x, pair.b.y, cx, cy, maxR);
@@ -1978,7 +2270,6 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Conflict Diamond
         ctx.translate(pImpact.px, pImpact.py);
         ctx.rotate(Math.PI / 4);
         ctx.strokeStyle = '#ff2a2a';
@@ -1992,7 +2283,7 @@
         ctx.fillText('CPA CONFLICT', pImpact.px, pImpact.py - 10);
       });
 
-      // Draw Drones
+      // Drones
       state.drones.forEach(d => {
         const { px, py } = normToCanvas(d.x, d.y, cx, cy, maxR);
         const hostile = isHostileType(d.type);
@@ -2003,7 +2294,6 @@
         if (hostile) blipColor = '#ef4444';
         else if (d.type === 'VIP') blipColor = '#fbbf24';
 
-        // Motion trail
         d.trail.forEach(pt => {
           const tp = normToCanvas(pt.x, pt.y, cx, cy, maxR);
           ctx.fillStyle = hexToRgba(d.collisionRisk ? '#ef4444' : blipColor, pt.alpha * 0.45);
@@ -2012,18 +2302,14 @@
           ctx.fill();
         });
 
-        // Velocity Vector Line (Turns RED when on a collision trajectory!)
         const vecLen = d.collisionRisk ? 28 : 18;
-        const vxEnd = px + Math.cos(d.heading) * vecLen;
-        const vyEnd = py + Math.sin(d.heading) * vecLen;
         ctx.strokeStyle = d.collisionRisk ? '#ff2424' : hexToRgba(blipColor, 0.65);
         ctx.lineWidth = d.collisionRisk ? 2.4 : 1.3;
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.lineTo(vxEnd, vyEnd);
+        ctx.lineTo(px + Math.cos(d.heading) * vecLen, py + Math.sin(d.heading) * vecLen);
         ctx.stroke();
 
-        // Selection / Hover Lock Ring
         if (isSelected || isHovered || d.collisionRisk) {
           ctx.strokeStyle = d.collisionRisk ? '#ff2424' : (isSelected ? '#ffffff' : blipColor);
           ctx.lineWidth = isSelected ? 2 : 1.3;
@@ -2032,7 +2318,6 @@
           ctx.stroke();
         }
 
-        // Blip Shape
         ctx.fillStyle = blipColor;
         if (hostile) {
           ctx.save();
@@ -2046,7 +2331,6 @@
           ctx.fill();
         }
 
-        // Compact Label on Radar
         ctx.fillStyle = d.collisionRisk ? '#fca5a5' : (hostile ? '#fca5a5' : 'rgba(209, 250, 229, 0.85)');
         ctx.font = '9px "JetBrains Mono", monospace';
         ctx.textAlign = 'left';
@@ -2054,13 +2338,12 @@
         ctx.fillText(shortTag, px + 8, py - 3);
       });
 
-      // Draw Military Interceptors & Friendly Strike Squadrons
+      // Interceptors, Strike Squadrons & Recovery Squads
       state.interceptors.forEach(intc => {
         const { px, py } = normToCanvas(intc.x, intc.y, cx, cy, maxR);
-        const jetColor = intc.isSquadron ? '#818cf8' : '#38bdf8';
-        const labelColor = intc.isSquadron ? '#c7d2fe' : '#7dd3fc';
+        const jetColor = intc.isRecovery ? '#2dd4bf' : (intc.isSquadron ? '#818cf8' : '#38bdf8');
+        const labelColor = intc.isRecovery ? '#99f6e4' : (intc.isSquadron ? '#c7d2fe' : '#7dd3fc');
 
-        // Jet trail
         intc.trail.forEach(pt => {
           const tp = normToCanvas(pt.x, pt.y, cx, cy, maxR);
           ctx.fillStyle = hexToRgba(jetColor, pt.alpha * 0.55);
@@ -2069,7 +2352,6 @@
           ctx.fill();
         });
 
-        // Target lock line
         const target = state.drones.find(d => d.id === intc.targetId);
         if (target) {
           const tp = normToCanvas(target.x, target.y, cx, cy, maxR);
@@ -2082,7 +2364,6 @@
           ctx.setLineDash([]);
         }
 
-        // Triangle Fighter Blip
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(intc.heading);
@@ -2102,7 +2383,6 @@
         ctx.fillText(intc.callsign || `VPR-0${intc.slotIndex + 1}`, px + 8, py + 3);
       });
 
-      // Draw Formation Tether Lines between Active Squadron Wingmen
       const activeSquadJets = state.interceptors.filter(i => i.isSquadron);
       if (activeSquadJets.length > 1) {
         ctx.save();
@@ -2120,7 +2400,6 @@
         ctx.restore();
       }
 
-      // Draw Explosions
       state.explosions.forEach(ex => {
         const { px, py } = normToCanvas(ex.x, ex.y, cx, cy, maxR);
         ctx.strokeStyle = hexToRgba(ex.color, Math.max(0, ex.alpha));
@@ -2130,7 +2409,6 @@
         ctx.stroke();
       });
 
-      // Draw Floating Tactical Callouts
       state.floatingAlerts.forEach(fa => {
         const { px, py } = normToCanvas(fa.x, fa.y, cx, cy, maxR);
         ctx.fillStyle = hexToRgba(fa.color, Math.max(0, fa.alpha));
@@ -2141,7 +2419,6 @@
 
       ctx.restore();
 
-      // Outer Radar Bezel Ring
       ctx.strokeStyle = hexToRgba(primaryColor, 0.75);
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -2149,9 +2426,6 @@
       ctx.stroke();
     }
 
-    // =========================================================================
-    // 8. UI SYNCHRONIZATION, HOVER TOOLTIP & LOGGING
-    // =========================================================================
     const hoverTooltip = document.getElementById('hoverTooltip');
 
     function showHoverTooltip(drone, clientX, clientY) {
@@ -2289,6 +2563,20 @@
     }
 
     function updateHudStats() {
+      const currentMilestone = Math.floor(state.score / 1000);
+      if (currentMilestone > state.lastIntegrityBonusMilestone) {
+        const gainedMilestones = currentMilestone - state.lastIntegrityBonusMilestone;
+        state.lastIntegrityBonusMilestone = currentMilestone;
+        const prevIntegrity = state.integrity;
+        const boost = gainedMilestones * 10;
+        state.integrity = Math.min(100, state.integrity + boost);
+        const actualGain = state.integrity - prevIntegrity;
+        if (actualGain > 0) {
+          audio.playLockOn();
+          addLog(`💚 SCORE MILESTONE (${currentMilestone * 1000} PTS): Airspace Integrity restored +${actualGain}%!`, 'success');
+        }
+      }
+
       const intEl = document.getElementById('integrityDisplay');
       intEl.textContent = `${state.integrity}%`;
       intEl.className = `font-tech text-base sm:text-lg font-bold ${
@@ -2356,6 +2644,7 @@
       state.score = 0;
       state.integrity = 100;
       state.neutralizedCount = 0;
+      state.lastIntegrityBonusMilestone = 0;
       state.gameOver = false;
       state.paused = false;
       state.maxInterceptors = 4;
@@ -2366,24 +2655,41 @@
       state.interceptors = [];
       state.friendlySquadrons = [];
       state.squadronCooldown = 0;
+      state.recoverySquads = [];
+      state.recoveryCooldown = 0;
       state.explosions = [];
       state.floatingAlerts = [];
       state.collisionPairs = [];
       state.interceptorCooldowns = [0, 0, 0, 0];
       state.selectedDroneId = null;
       state.hoveredDroneId = null;
+      state.zoneAlerts = {
+        GENERAL: 'ALL_CLEAR',
+        LOCAL: 'ALL_CLEAR',
+        'PAD-ALPHA': 'ALL_CLEAR',
+        'PAD-BRAVO': 'ALL_CLEAR',
+        'PAD-CHARLIE': 'ALL_CLEAR',
+        'PAD-DELTA': 'ALL_CLEAR'
+      };
       state.lastSpawnTime = performance.now();
       state.lastWaveTime = performance.now();
       state.lastHijackTime = performance.now();
+
+      AIRFIELDS.forEach(p => {
+        p.owner = 'FRIENDLY';
+        p.captureProgress = 0;
+      });
 
       document.getElementById('gameOverModal').classList.add('hidden');
       document.getElementById('pauseModal').classList.add('hidden');
       document.getElementById('commsLog').innerHTML = '';
 
+      setAlertRange('GENERAL');
       setAlertLevel('ALL_CLEAR');
       toggleCloseSky(false);
       updateInterceptorUI();
       updateSquadronButtonUI();
+      updateRecoverySquadButtonUI();
       updateDefenseUnlockUI();
       refreshTargetDetailsPanel();
       updateHudStats();
@@ -2394,9 +2700,6 @@
       addLog('SYSTEM REBOOT COMPLETE — SECTOR-07 RDIA RADAR ONLINE', 'success');
     }
 
-    // =========================================================================
-    // 9. CANVAS POINTER INTERACTIONS (HOVER, CLICK LOCK, RE-VECTOR)
-    // =========================================================================
     function findDroneAtPointer(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const px = clientX - rect.left;
@@ -2406,7 +2709,7 @@
       const maxR = Math.min(rect.width, rect.height) * 0.465;
 
       let closest = null;
-      let bestDist = 18; // Hit radius in pixels
+      let bestDist = 18;
 
       for (const d of state.drones) {
         const pt = normToCanvas(d.x, d.y, cx, cy, maxR);
@@ -2465,74 +2768,123 @@
         assignCustomVectorAtPointer(e.clientX, e.clientY);
         return;
       }
+
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const maxR = Math.min(rect.width, rect.height) * 0.465;
+
       const hit = findDroneAtPointer(e.clientX, e.clientY);
-      if (hit) {
+      if (hit && state.alertRange !== 'LOCAL') {
         state.selectedDroneId = hit.id;
         audio.playLockOn();
         addLog(`LOCKED TARGET: ${hit.serial} [${hit.type}]`, 'info');
         refreshTargetDetailsPanel();
+      } else if (state.alertRange === 'LOCAL') {
+        const nx = Math.max(-0.78, Math.min(0.78, (e.clientX - rect.left - cx) / maxR));
+        const ny = Math.max(-0.78, Math.min(0.78, (e.clientY - rect.top - cy) / maxR));
+        state.localAlertCenter.x = nx;
+        state.localAlertCenter.y = ny;
+
+        const descEl = document.getElementById('alertRangeDesc');
+        if (descEl) descEl.textContent = `LOCAL [${getZoneAlertLevel('LOCAL')}]`;
+        spawnFloatingAlert(nx, ny, '📍 LOCAL ALERT ZONE', ALERT_CONFIGS[getZoneAlertLevel('LOCAL')].primary);
+        audio.playLockOn();
+        addLog(`📍 LOCAL alert circle positioned at [${nx.toFixed(2)}, ${ny.toFixed(2)}]`, 'info');
+
+        if (hit) {
+          state.selectedDroneId = hit.id;
+          refreshTargetDetailsPanel();
+        }
       }
     });
 
     canvas.addEventListener('contextmenu', e => {
       e.preventDefault();
       if (state.paused || state.gameOver) return;
-      assignCustomVectorAtPointer(e.clientX, e.clientY);
+      if (state.selectedDroneId) {
+        assignCustomVectorAtPointer(e.clientX, e.clientY);
+      }
     });
 
-    // =========================================================================
-    // 10. UI EVENT LISTENERS & MAIN ANIMATION LOOP
-    // =========================================================================
+    canvas.addEventListener('touchstart', e => {
+      if (state.paused || state.gameOver) return;
+      if (e.touches.length > 0) {
+        const touch = e.touches[0];
+        const rect = canvas.getBoundingClientRect();
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+        const maxR = Math.min(rect.width, rect.height) * 0.465;
+        const hit = findDroneAtPointer(touch.clientX, touch.clientY);
+
+        if (hit && state.alertRange !== 'LOCAL') {
+          state.selectedDroneId = hit.id;
+          audio.playLockOn();
+          addLog(`LOCKED TARGET: ${hit.serial} [${hit.type}]`, 'info');
+          refreshTargetDetailsPanel();
+        } else if (state.alertRange === 'LOCAL') {
+          const nx = Math.max(-0.78, Math.min(0.78, (touch.clientX - rect.left - cx) / maxR));
+          const ny = Math.max(-0.78, Math.min(0.78, (touch.clientY - rect.top - cy) / maxR));
+          state.localAlertCenter.x = nx;
+          state.localAlertCenter.y = ny;
+          const descEl = document.getElementById('alertRangeDesc');
+          if (descEl) descEl.textContent = `LOCAL [${getZoneAlertLevel('LOCAL')}]`;
+          spawnFloatingAlert(nx, ny, '📍 LOCAL ALERT ZONE', ALERT_CONFIGS[getZoneAlertLevel('LOCAL')].primary);
+          audio.playLockOn();
+          addLog(`📍 LOCAL alert circle positioned at [${nx.toFixed(2)}, ${ny.toFixed(2)}]`, 'info');
+        }
+      }
+    }, { passive: true });
+
+    document.querySelectorAll('.range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setAlertRange(btn.dataset.range);
+      });
+    });
+
     document.querySelectorAll('.alert-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         setAlertLevel(btn.dataset.level);
       });
     });
 
-    document.getElementById('closeSkyBtn').addEventListener('click', () => {
-      toggleCloseSky();
-    });
-
-    document.getElementById('scrambleAllBtn').addEventListener('click', () => {
-      scrambleAllInterceptors();
-    });
-
-    document.getElementById('launchSquadBtn').addEventListener('click', () => {
-      launchFriendlySquadron();
-    });
-
-    document.getElementById('simWaveBtn').addEventListener('click', () => {
-      triggerEnemyWaveAttack();
-    });
-
-    document.getElementById('simHijackBtn').addEventListener('click', () => {
-      triggerFriendlyGoneRogue();
-    });
+    document.getElementById('closeSkyBtn').addEventListener('click', () => toggleCloseSky());
+    document.getElementById('scrambleAllBtn').addEventListener('click', () => scrambleAllInterceptors());
+    document.getElementById('launchSquadBtn').addEventListener('click', () => launchFriendlySquadron());
+    document.getElementById('launchRecoverySquadBtn').addEventListener('click', () => deployRecoverySquad());
+    document.getElementById('recapturePadsBtn').addEventListener('click', () => recapturePads());
+    document.getElementById('simWaveBtn').addEventListener('click', () => triggerEnemyWaveAttack());
+    document.getElementById('simHijackBtn').addEventListener('click', () => triggerFriendlyGoneRogue());
 
     document.getElementById('dispatchInterceptBtn').addEventListener('click', () => {
-      const drone = state.drones.find(d => d.id === state.selectedDroneId);
-      if (drone) {
-        dispatchInterceptor(drone);
+      const target = state.drones.find(d => d.id === state.selectedDroneId);
+      if (target) {
+        dispatchInterceptor(target);
         refreshTargetDetailsPanel();
       }
     });
 
     document.getElementById('orderLandBtn').addEventListener('click', () => {
-      const drone = state.drones.find(d => d.id === state.selectedDroneId);
-      if (drone && assignLandingPad(drone)) {
-        addLog(`🛬 DIRECTIVE SENT: ${drone.serial} ordered to land at ${drone.landingPad.label}`, 'info');
+      const target = state.drones.find(d => d.id === state.selectedDroneId);
+      if (target && !isHostileType(target.type)) {
+        assignLandingPad(target);
+        addLog(`🛬 DIRECTIVE SENT: ${target.serial} ordered to land at ${target.landingPad.label}`, 'info');
         refreshTargetDetailsPanel();
       }
     });
 
     document.getElementById('orderDivertBtn').addEventListener('click', () => {
-      const drone = state.drones.find(d => d.id === state.selectedDroneId);
-      if (drone) {
-        drone.landingPad = null;
-        drone.customHeading = Math.atan2(drone.y, drone.x);
-        drone.directive = 'DIVERTING OUTBOUND';
-        addLog(`↪️ ${drone.serial} ordered outward from Sector-07`, 'info');
-        refreshTargetDetailsPanel();
+      const target = state.drones.find(d => d.id === state.selectedDroneId);
+      if (target) {
+        if (isHostileType(target.type)) {
+          addLog(`⚠️ ${target.serial} IGNORED DIVERT ORDER — HOSTILE TRANSPONDER`, 'danger');
+        } else {
+          target.landingPad = null;
+          target.customHeading = Math.atan2(target.y, target.x);
+          target.directive = 'DIVERTING OUT OF SECTOR';
+          addLog(`↪️ ${target.serial} diverting out of Sector-07 perimeter`, 'info');
+          refreshTargetDetailsPanel();
+        }
       }
     });
 
@@ -2541,43 +2893,47 @@
       refreshTargetDetailsPanel();
     });
 
-    document.getElementById('pauseToggleBtn').addEventListener('click', () => {
-      setPaused(!state.paused);
-    });
-
-    document.getElementById('resumeBtn').addEventListener('click', () => {
-      setPaused(false);
-    });
-
-    document.getElementById('pauseRestartBtn').addEventListener('click', () => {
-      resetGame();
-    });
+    document.getElementById('pauseToggleBtn').addEventListener('click', () => setPaused(!state.paused));
+    document.getElementById('resumeBtn').addEventListener('click', () => setPaused(false));
+    document.getElementById('pauseRestartBtn').addEventListener('click', () => resetGame());
 
     document.getElementById('audioToggleBtn').addEventListener('click', () => {
-      const enabled = audio.toggle();
-      document.getElementById('audioIcon').textContent = enabled ? '🔊' : '🔇';
-      document.getElementById('audioLabel').textContent = enabled ? 'AUDIO ON' : 'AUDIO OFF';
-      addLog(enabled ? 'TACTICAL RADAR AUDIO ENGAGED' : 'TACTICAL RADAR AUDIO MUTED', 'info');
+      const isOn = audio.toggle();
+      document.getElementById('audioIcon').textContent = isOn ? '🔊' : '🔇';
+      document.getElementById('audioLabel').textContent = isOn ? 'AUDIO ON' : 'AUDIO OFF';
+      if (isOn) {
+        audio.playLockOn();
+        if (Object.values(state.zoneAlerts).includes('TOTAL_CATASTROPHE')) audio.startSiren();
+      }
     });
 
-    // Manual Modal Controls
     const manualModal = document.getElementById('manualModal');
-    document.getElementById('manualBtn').addEventListener('click', () => {
-      manualModal.classList.remove('hidden');
-    });
-    document.getElementById('closeManualBtn').addEventListener('click', () => {
-      manualModal.classList.add('hidden');
-    });
-    document.getElementById('ackManualBtn').addEventListener('click', () => {
-      manualModal.classList.add('hidden');
-    });
+    document.getElementById('manualBtn').addEventListener('click', () => manualModal.classList.remove('hidden'));
+    document.getElementById('closeManualBtn').addEventListener('click', () => manualModal.classList.add('hidden'));
+    document.getElementById('ackManualBtn').addEventListener('click', () => manualModal.classList.add('hidden'));
+    document.getElementById('restartBtn').addEventListener('click', () => resetGame());
 
-    document.getElementById('restartBtn').addEventListener('click', () => {
-      resetGame();
-    });
+    setInterval(() => {
+      const now = new Date();
+      const utc = now.toISOString().split('T')[1].split('.')[0];
+      const clockEl = document.getElementById('utcClock');
+      if (clockEl) clockEl.textContent = `UTC ${utc}`;
+    }, 1000);
 
-    // Keyboard Shortcuts (ESC to Pause/Resume or Unlock)
+    window.addEventListener('resize', resizeCanvas);
+
     window.addEventListener('keydown', e => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        if (!state.gameOver && !state.paused) {
+          if (state.alertRange !== 'REGIONAL') {
+            setAlertRange('REGIONAL', false);
+          } else {
+            setAlertRange('REGIONAL', true);
+          }
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         if (!manualModal.classList.contains('hidden')) {
           manualModal.classList.add('hidden');
@@ -2589,24 +2945,9 @@
       }
     });
 
-    // UTC Clock Ticker
-    setInterval(() => {
-      const clockEl = document.getElementById('utcClock');
-      if (clockEl) {
-        const now = new Date();
-        clockEl.textContent = `UTC ${now.toISOString().substr(11, 8)}`;
-      }
-    }, 1000);
-
-    window.addEventListener('resize', () => {
-      resizeCanvas();
-      renderRadar();
-    });
-
     function animationLoop(now) {
       const dtMs = Math.min(100, Math.max(0, now - state.lastFrameTime));
       state.lastFrameTime = now;
-
       updateSimulation(dtMs);
       renderRadar();
       requestAnimationFrame(animationLoop);
@@ -2614,9 +2955,11 @@
 
     window.addEventListener('load', () => {
       resizeCanvas();
+      setAlertRange('GENERAL');
       setAlertLevel('ALL_CLEAR');
       updateInterceptorUI();
       updateSquadronButtonUI();
+      updateRecoverySquadButtonUI();
       updateDefenseUnlockUI();
       for (let i = 0; i < 5; i++) {
         spawnDrone();
