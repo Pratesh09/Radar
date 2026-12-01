@@ -354,11 +354,6 @@
           <span id="launchRecoverySquadBtnText">DEPLOY RECOVERY SQUAD</span>
         </button>
 
-        <button id="recapturePadsBtn" class="tactical-btn w-full py-2 px-3 rounded-lg font-bold text-xs tracking-wider uppercase border border-emerald-400/50 bg-emerald-950/50 text-emerald-200 flex items-center justify-center gap-2">
-          <span>🛡️</span>
-          <span id="recapturePadsBtnText">RECAPTURE PADS</span>
-        </button>
-
         <div class="grid grid-cols-2 gap-1.5">
           <button id="simWaveBtn" class="tactical-btn py-1.5 px-2 rounded-lg font-bold text-[10px] tracking-wider uppercase border border-rose-500/40 bg-rose-950/40 text-rose-200 flex items-center justify-center gap-1" title="Trigger Hostile Attack Squadron Wave">
             <span>✈️</span>
@@ -414,8 +409,8 @@
     </section>
 
     <!-- CENTER COLUMN: Interactive Tactical Radar Canvas -->
-    <section class="lg:col-span-6 flex flex-col items-center justify-center order-1 lg:order-2">
-      <div id="radarWrapper" class="hud-panel rounded-2xl p-2 sm:p-3 w-full aspect-square max-w-[660px] relative flex items-center justify-center">
+    <section class="lg:col-span-6 flex flex-col items-center justify-start pt-0.5 order-1 lg:order-2">
+      <div id="radarWrapper" class="hud-panel rounded-2xl p-2 sm:p-2.5 w-full aspect-square max-w-[660px] relative flex items-center justify-center">
         <canvas id="radarCanvas" class="w-full h-full rounded-xl cursor-crosshair"></canvas>
 
         <!-- Floating Hover Tooltip -->
@@ -563,7 +558,7 @@
         </div>
         <div class="bg-black/50 p-3 rounded-xl border border-white/10">
           <h3 class="font-bold text-amber-300 uppercase mb-1">2. Pads, Alert Ranges &amp; Recovery Squad</h3>
-          <p>Hostiles can capture <strong>PAD-ALPHA</strong>, <strong>PAD-BRAVO</strong>, <strong>PAD-CHARLIE</strong>, and <strong>PAD-DELTA</strong> if they linger nearby. Deploy the <strong>Recovery Squad</strong> or intercept hostiles over a captured zone to reclaim it, and assign independent SCP alerts to <strong>LOCAL</strong>, <strong>REGIONAL</strong>, or <strong>GENERAL</strong> zones.</p>
+          <p>Hostiles can capture <strong>PAD-ALPHA</strong>, <strong>PAD-BRAVO</strong>, <strong>PAD-CHARLIE</strong>, and <strong>PAD-DELTA</strong> if they linger nearby. Only the <strong>Recovery Squad (RCV-1/2/3)</strong> can liberate and reclaim a captured pad zone. Assign independent SCP alerts to <strong>LOCAL</strong>, <strong>REGIONAL</strong>, or <strong>GENERAL</strong> zones.</p>
         </div>
       </div>
       <div class="mt-4 flex justify-end">
@@ -1277,14 +1272,6 @@
           } else {
             pad.captureProgress = Math.max(0, pad.captureProgress - dt * 0.12);
           }
-        } else if (pad.owner === 'ENEMY' && hostilesInZone.length === 0) {
-          pad.owner = 'FRIENDLY';
-          pad.captureProgress = 0;
-          state.score += 75;
-          spawnFloatingAlert(pad.x, pad.y, `🛡️ ${pad.label} RECLAIMED`, '#34d399');
-          audio.playLockOn();
-          addLog(`🛡️ ${pad.label} cleared of hostiles and reclaimed (+75 PTS)!`, 'success');
-          updateHudStats();
         }
       }
     }
@@ -1297,14 +1284,17 @@
       const capturedPads = AIRFIELDS.filter(p => p.owner === 'ENEMY');
       if (state.recoverySquads.length > 0) {
         btn.disabled = true;
-        const activeTarget = state.recoverySquads[0].targetPad.label;
-        label.textContent = `RECOVERY SQD -> ${activeTarget}`;
+        const activeSq = state.recoverySquads[0];
+        label.textContent = activeSq.targetPad
+          ? `RCV -> RECLAIMING ${activeSq.targetPad.label}`
+          : 'RCV -> CATASTROPHE INTERCEPT';
       } else if (state.recoveryCooldown > 0) {
         btn.disabled = true;
         label.textContent = `RECOVERY REARMING (${(state.recoveryCooldown / 1000).toFixed(1)}s)`;
       } else if (capturedPads.length === 0) {
+        const anyCatastrophe = Object.values(state.zoneAlerts).includes('TOTAL_CATASTROPHE');
         btn.disabled = false;
-        label.textContent = 'DEPLOY RECOVERY SQUAD';
+        label.textContent = anyCatastrophe ? 'DEPLOY RCV (INTERCEPT)' : 'DEPLOY RECOVERY SQUAD';
       } else {
         btn.disabled = false;
         label.textContent = `DEPLOY RECOVERY SQUAD (${capturedPads.length} LOST)`;
@@ -1314,7 +1304,8 @@
     function deployRecoverySquad() {
       if (state.gameOver) return false;
       if (state.recoverySquads.length > 0) {
-        addLog(`RECOVERY SQUAD ALREADY DEPLOYED TO ${state.recoverySquads[0].targetPad.label}`, 'warn');
+        const activeSq = state.recoverySquads[0];
+        addLog(`RECOVERY SQUAD ALREADY DEPLOYED (${activeSq.targetPad ? activeSq.targetPad.label : 'INTERCEPT DUTY'})`, 'warn');
         return false;
       }
       if (state.recoveryCooldown > 0) {
@@ -1323,13 +1314,15 @@
       }
 
       const capturedPads = AIRFIELDS.filter(p => p.owner === 'ENEMY');
-      if (capturedPads.length === 0) {
+      const anyCatastrophe = Object.values(state.zoneAlerts).includes('TOTAL_CATASTROPHE');
+
+      if (capturedPads.length === 0 && !anyCatastrophe) {
         addLog(`NO CAPTURED PADS TO RECLAIM — ALL 4 PADS ARE FRIENDLY`, 'warn');
         return false;
       }
 
-      let targetPad = capturedPads[0];
-      if (state.alertRange === 'REGIONAL') {
+      let targetPad = capturedPads.length > 0 ? capturedPads[0] : null;
+      if (targetPad && state.alertRange === 'REGIONAL') {
         const selectedPad = AIRFIELDS[state.regionalPadIndex % AIRFIELDS.length];
         if (selectedPad && selectedPad.owner === 'ENEMY') {
           targetPad = selectedPad;
@@ -1352,7 +1345,18 @@
         { dx: 0.025, dy: 0.02, callsign: 'RCV-3' }
       ];
 
-      callsigns.forEach(unit => {
+      const hostiles = state.drones
+        .filter(d => isHostileType(d.type))
+        .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+
+      callsigns.forEach((unit, idx) => {
+        const interceptTarget = (!targetPad && anyCatastrophe) ? hostiles[idx % Math.max(1, hostiles.length)] : null;
+        if (interceptTarget) interceptTarget.targetedByInterceptor = true;
+
+        const initHeading = targetPad
+          ? Math.atan2(targetPad.y - unit.dy, targetPad.x - unit.dx)
+          : (interceptTarget ? Math.atan2(interceptTarget.y - unit.dy, interceptTarget.x - unit.dx) : Math.atan2(unit.dy, unit.dx));
+
         state.interceptors.push({
           id: `RCVU-${nextEntityId++}`,
           slotIndex: -1,
@@ -1365,62 +1369,110 @@
           y: unit.dy,
           offsetX: unit.dx,
           offsetY: unit.dy,
-          speed: 0.135,
-          heading: Math.atan2(targetPad.y - unit.dy, targetPad.x - unit.dx),
-          targetId: null,
+          speed: 0.145,
+          heading: initHeading,
+          targetId: interceptTarget ? interceptTarget.id : null,
           reengageTimer: 0,
           trail: []
         });
       });
 
       audio.playScramble();
-      spawnFloatingAlert(targetPad.x, targetPad.y, `🚁 RECOVERY SQUAD INBOUND`, '#2dd4bf');
-      addLog(`🚁 RECOVERY SQUAD (RCV-1/2/3) DISPATCHED FROM CORE TO RECLAIM ${targetPad.label}!`, 'info');
+      if (targetPad) {
+        spawnFloatingAlert(targetPad.x, targetPad.y, `🚁 RECOVERY SQUAD INBOUND`, '#2dd4bf');
+        addLog(`🚁 RECOVERY SQUAD (RCV-1/2/3) DISPATCHED — PRIORITY 1: RECLAIM ${targetPad.label}!`, 'info');
+      } else {
+        addLog(`🚁 RECOVERY SQUAD (RCV-1/2/3) SCRAMBLED ON CATASTROPHE INTERCEPT DUTY!`, 'danger');
+      }
       updateRecoverySquadButtonUI();
       return true;
     }
+      // Process Recovery Squad zone liberation progress (Priority 1: Pad Recovery; Priority 2: Catastrophe Intercept)
+      const anyCatastropheActive = Object.values(state.zoneAlerts).includes('TOTAL_CATASTROPHE');
+      for (let r = state.recoverySquads.length - 1; r >= 0; r--) {
+        const rSquad = state.recoverySquads[r];
+        const units = state.interceptors.filter(i => i.isRecovery && i.squadId === rSquad.id);
 
-    function recapturePads() {
-      const capturedPads = AIRFIELDS.filter(p => p.owner === 'ENEMY');
-      if (capturedPads.length === 0) {
-        addLog(`ALL PADS (ALPHA, BRAVO, CHARLIE, DELTA) ARE ALREADY FRIENDLY`, 'info');
-        return false;
-      }
+        if (units.length === 0) {
+          state.recoverySquads.splice(r, 1);
+          updateRecoverySquadButtonUI();
+          continue;
+        }
 
-      let reclaimedCount = 0;
-      for (const pad of capturedPads) {
-        const remainingHostiles = state.drones.filter(
-          d => isHostileType(d.type) && Math.hypot(d.x - pad.x, d.y - pad.y) <= pad.zoneRadius * 1.15
-        );
-        if (remainingHostiles.length === 0) {
-          pad.owner = 'FRIENDLY';
-          pad.captureProgress = 0;
-          reclaimedCount++;
-          spawnFloatingAlert(pad.x, pad.y, `🛡️ ${pad.label} RECAPTURED`, '#34d399');
-        } else {
-          const slotIndex = getAvailableInterceptorSlot();
-          if (slotIndex !== -1) {
-            dispatchInterceptor(remainingHostiles[0]);
+        // Priority 1: Always assign/maintain a captured pad if any exist
+        if (!rSquad.targetPad || rSquad.targetPad.owner !== 'ENEMY') {
+          const nextCaptured = AIRFIELDS.find(p => p.owner === 'ENEMY') || null;
+          rSquad.targetPad = nextCaptured;
+          rSquad.progress = 0;
+          rSquad.securing = false;
+          units.forEach(u => {
+            u.targetPad = nextCaptured;
+            if (nextCaptured) {
+              u.targetId = null;
+            }
+          });
+          if (nextCaptured) {
+            addLog(`🚁 RECOVERY SQUAD diverting to Priority 1 objective: ${nextCaptured.label}!`, 'info');
+            updateRecoverySquadButtonUI();
           }
         }
-      }
 
-      if (reclaimedCount > 0) {
-        state.score += reclaimedCount * 100;
-        audio.playLockOn();
-        addLog(`🛡️ RECAPTURED ${reclaimedCount} PAD ZONE(S) (+${reclaimedCount * 100} PTS)!`, 'success');
-        updateHudStats();
-      } else {
-        addLog(`⚠️ Hostiles still occupying captured pad(s) — interceptors tasked to clear zone!`, 'warn');
-      }
-      return true;
-    }
+        const pad = rSquad.targetPad;
+        if (pad && pad.owner === 'ENEMY') {
+          const onStationUnits = units.filter(u => Math.hypot(u.x - pad.x, u.y - pad.y) <= pad.zoneRadius * 0.85);
+          if (onStationUnits.length > 0) {
+            rSquad.securing = true;
+            for (let di = state.drones.length - 1; di >= 0; di--) {
+              const d = state.drones[di];
+              if (isHostileType(d.type) && Math.hypot(d.x - pad.x, d.y - pad.y) <= pad.zoneRadius * 1.1) {
+                spawnExplosion(d.x, d.y, '#2dd4bf');
+                audio.playInterceptExplosion();
+                state.score += 100;
+                state.neutralizedCount += 1;
+                addLog(`🚁 RECOVERY SQUAD cleared hostile ${d.serial} over ${pad.label} (+100 PTS)!`, 'success');
+                removeDroneAtIndex(di);
+                updateHudStats();
+              }
+            }
 
-    function getAvailableInterceptorSlot() {
-      for (let i = 0; i < state.maxInterceptors; i++) {
-        const activeInSlot = state.interceptors.some(intc => intc.slotIndex === i);
-        if (!activeInSlot && state.interceptorCooldowns[i] <= 0) {
-          return i;
+            rSquad.progress = Math.min(1, rSquad.progress + dt * 0.28);
+            pad.captureProgress = Math.max(0, 1 - rSquad.progress);
+
+            if (rSquad.progress >= 1) {
+              pad.owner = 'FRIENDLY';
+              pad.captureProgress = 0;
+              state.score += 150;
+              spawnExplosion(pad.x, pad.y, '#2dd4bf');
+              spawnFloatingAlert(pad.x, pad.y, `🛡️ ${pad.label} RECOVERED (+150)`, '#2dd4bf');
+              audio.playLockOn();
+              addLog(`🛡️ RECOVERY SQUAD SECURED & RECLAIMED ${pad.label} (+150 PTS)!`, 'success');
+              updateHudStats();
+
+              const anotherCaptured = AIRFIELDS.find(p => p.owner === 'ENEMY') || null;
+              if (anotherCaptured) {
+                rSquad.targetPad = anotherCaptured;
+                rSquad.progress = 0;
+                rSquad.securing = false;
+                units.forEach(u => { u.targetPad = anotherCaptured; u.targetId = null; });
+                addLog(`🚁 RECOVERY SQUAD advancing to next captured pad: ${anotherCaptured.label}!`, 'info');
+                updateRecoverySquadButtonUI();
+              } else if (anyCatastropheActive && state.drones.some(d => isHostileType(d.type))) {
+                rSquad.targetPad = null;
+                rSquad.securing = false;
+                units.forEach(u => { u.targetPad = null; });
+                addLog(`🚨 ALL PADS SECURE — RECOVERY SQUAD switching to Catastrophe intercept duty!`, 'danger');
+                updateRecoverySquadButtonUI();
+              } else {
+                state.interceptors = state.interceptors.filter(i => !(i.isRecovery && i.squadId === rSquad.id));
+                state.recoverySquads.splice(r, 1);
+                updateRecoverySquadButtonUI();
+              }
+            }
+          }
+        } else if (!anyCatastropheActive || !state.drones.some(d => isHostileType(d.type))) {
+          state.interceptors = state.interceptors.filter(i => !(i.isRecovery && i.squadId === rSquad.id));
+          state.recoverySquads.splice(r, 1);
+          updateRecoverySquadButtonUI();
         }
       }
       return -1;
@@ -1773,6 +1825,17 @@
           continue;
         }
 
+        if (rSquad.interceptOnly) {
+          const anyCatastrophe = Object.values(state.zoneAlerts).includes('TOTAL_CATASTROPHE');
+          const hostilesLeft = state.drones.some(d => isHostileType(d.type));
+          if (!anyCatastrophe || !hostilesLeft) {
+            state.interceptors = state.interceptors.filter(i => !(i.isRecovery && i.squadId === rSquad.id));
+            state.recoverySquads.splice(r, 1);
+            updateRecoverySquadButtonUI();
+          }
+          continue;
+        }
+
         const onStationUnits = units.filter(u => Math.hypot(u.x - pad.x, u.y - pad.y) <= pad.zoneRadius * 0.85);
         if (onStationUnits.length > 0) {
           rSquad.securing = true;
@@ -1908,22 +1971,43 @@
         let target = state.drones.find(d => d.id === intc.targetId);
 
         if (intc.isRecovery) {
-          const destX = intc.targetPad.x + (intc.offsetX || 0);
-          const destY = intc.targetPad.y + (intc.offsetY || 0);
-          const dx = destX - intc.x;
-          const dy = destY - intc.y;
-          const dist = Math.hypot(dx, dy);
+          // Priority 1: Always recover enemy-captured pad before intercepting
+          if (intc.targetPad && intc.targetPad.owner === 'ENEMY') {
+            intc.targetId = null;
+            const destX = intc.targetPad.x + (intc.offsetX || 0);
+            const destY = intc.targetPad.y + (intc.offsetY || 0);
+            const dx = destX - intc.x;
+            const dy = destY - intc.y;
+            const dist = Math.hypot(dx, dy);
 
-          if (dist > 0.025) {
-            intc.heading = Math.atan2(dy, dx);
-            intc.x += Math.cos(intc.heading) * intc.speed * dt;
-            intc.y += Math.sin(intc.heading) * intc.speed * dt;
-          } else {
-            intc.heading += 2.6 * dt;
-            intc.x = intc.targetPad.x + Math.cos(intc.heading) * 0.055;
-            intc.y = intc.targetPad.y + Math.sin(intc.heading) * 0.055;
+            if (dist > 0.025) {
+              intc.heading = Math.atan2(dy, dx);
+              intc.x += Math.cos(intc.heading) * intc.speed * dt;
+              intc.y += Math.sin(intc.heading) * intc.speed * dt;
+            } else {
+              intc.heading += 2.6 * dt;
+              intc.x = intc.targetPad.x + Math.cos(intc.heading) * 0.055;
+              intc.y = intc.targetPad.y + Math.sin(intc.heading) * 0.055;
+            }
+            continue;
           }
-          continue;
+
+          // Priority 2: During Total Catastrophe (when no captured pads remain), intercept hostiles
+          if (anyCatastropheActive) {
+            if (!target) {
+              const nextHostile = state.drones
+                .filter(d => isHostileType(d.type))
+                .sort((a, b) => Math.hypot(a.x - intc.x, a.y - intc.y) - Math.hypot(b.x - intc.x, b.y - intc.y))[0];
+              if (nextHostile) {
+                intc.targetId = nextHostile.id;
+                nextHostile.targetedByInterceptor = true;
+                target = nextHostile;
+              }
+            }
+          }
+          if (!target) {
+            continue;
+          }
         }
 
         if (!target && intc.isSquadron) {
@@ -2006,7 +2090,7 @@
           if (targetIdx !== -1) removeDroneAtIndex(targetIdx);
           updateHudStats();
 
-          if (intc.isSquadron) {
+          if (intc.isSquadron || intc.isRecovery) {
             intc.targetId = null;
           } else {
             state.interceptorCooldowns[intc.slotIndex] = 4500;
@@ -2852,7 +2936,6 @@
     document.getElementById('scrambleAllBtn').addEventListener('click', () => scrambleAllInterceptors());
     document.getElementById('launchSquadBtn').addEventListener('click', () => launchFriendlySquadron());
     document.getElementById('launchRecoverySquadBtn').addEventListener('click', () => deployRecoverySquad());
-    document.getElementById('recapturePadsBtn').addEventListener('click', () => recapturePads());
     document.getElementById('simWaveBtn').addEventListener('click', () => triggerEnemyWaveAttack());
     document.getElementById('simHijackBtn').addEventListener('click', () => triggerFriendlyGoneRogue());
 
