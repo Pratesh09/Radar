@@ -223,6 +223,10 @@
 
     <!-- Utility Controls -->
     <div class="flex items-center gap-2">
+      <button id="signalLossToggleBtn" class="tactical-btn px-2.5 py-1.5 rounded-lg border border-rose-500/40 bg-black/60 text-rose-200 flex items-center gap-1.5 text-xs font-semibold" title="Cut Telemetry / Reboot Radar">
+        <span id="signalLossIcon">📵</span>
+        <span id="signalLossLabel" class="hidden sm:inline">SIGNAL LOSS</span>
+      </button>
       <button id="pauseToggleBtn" class="tactical-btn px-2.5 py-1.5 rounded-lg border border-amber-400/40 bg-black/60 text-amber-200 flex items-center gap-1.5 text-xs font-semibold" title="Pause Simulation [ESC]">
         <span>⏸</span>
         <span class="hidden sm:inline">PAUSE [ESC]</span>
@@ -412,6 +416,20 @@
     <section class="lg:col-span-6 flex flex-col items-center justify-start pt-0.5 order-1 lg:order-2">
       <div id="radarWrapper" class="hud-panel rounded-2xl p-2 sm:p-2.5 w-full aspect-square max-w-[660px] relative flex items-center justify-center">
         <canvas id="radarCanvas" class="w-full h-full rounded-xl cursor-crosshair"></canvas>
+
+        <!-- Signal Loss Overlay (<30% Integrity Rare Event) -->
+        <div id="signalLostOverlay" class="hidden pointer-events-none absolute inset-2.5 rounded-xl bg-black/95 border border-red-500/50 flex flex-col items-center justify-center text-center p-4 z-20">
+          <div class="text-2xl mb-1.5 animate-pulse">📵</div>
+          <div class="font-tech text-base sm:text-lg font-bold tracking-widest text-red-400 uppercase">
+            RADAR SIGNAL LOST
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 max-w-xs">
+            Integrity below 30% • Telemetry feed dropped • Attempting auto-reboot after 10s window...
+          </p>
+          <div id="signalLostTimerText" class="font-tech text-xs text-amber-300 mt-2">
+            OFFLINE: 0.0s / 10.0s
+          </div>
+        </div>
 
         <!-- Floating Hover Tooltip -->
         <div id="hoverTooltip" class="hidden pointer-events-none absolute z-30 bg-black/95 border px-2.5 py-1.5 rounded-lg shadow-2xl text-[11px] whitespace-nowrap" style="border-color: var(--radar-primary);">
@@ -823,7 +841,11 @@
       lastWaveTime: performance.now(),
       lastHijackTime: performance.now(),
       lastFrameTime: performance.now(),
-      lastIntegrityBonusMilestone: 0
+      lastIntegrityBonusMilestone: 0,
+      signalLost: false,
+      signalLostElapsedMs: 0,
+      lastSignalLossRollTime: 0,
+      lastSignalRebootRollTime: 0
     };
 
     const DEFENSE_UNLOCK_TIERS = [
@@ -1695,6 +1717,43 @@
       const now = performance.now();
       const dt = dtMs / 1000;
       const cfg = ALERT_CONFIGS[state.alertLevel];
+
+      // Low-Integrity (<30%) Rare Signal Loss & Post-10s Rare Auto-Reboot
+      const signalOverlay = document.getElementById('signalLostOverlay');
+      const signalTimerEl = document.getElementById('signalLostTimerText');
+      if (!state.signalLost) {
+        if (state.integrity < 30 && now - state.lastSignalLossRollTime >= 1000) {
+          state.lastSignalLossRollTime = now;
+          // Small chance (~2.5% per second while integrity < 30%)
+          if (Math.random() < 0.025) {
+            state.signalLost = true;
+            state.signalLostElapsedMs = 0;
+            state.lastSignalRebootRollTime = now;
+            state.hoveredDroneId = null;
+            hideHoverTooltip();
+            if (signalOverlay) signalOverlay.classList.remove('hidden');
+            audio.playHijackGlitch();
+            addLog(`📵 RADAR SIGNAL LOST! Integrity at ${state.integrity}% (<30%) — radar telemetry dropped!`, 'danger');
+          }
+        }
+      } else {
+        state.signalLostElapsedMs += dtMs;
+        if (signalOverlay) signalOverlay.classList.remove('hidden');
+        if (signalTimerEl) {
+          signalTimerEl.textContent = `OFFLINE: ${(state.signalLostElapsedMs / 1000).toFixed(1)}s / 10.0s`;
+        }
+        // After 10 seconds, small chance (~12% per second) that the radar reboots automatically
+        if (state.signalLostElapsedMs >= 10000 && now - state.lastSignalRebootRollTime >= 1000) {
+          state.lastSignalRebootRollTime = now;
+          if (Math.random() < 0.12) {
+            state.signalLost = false;
+            state.signalLostElapsedMs = 0;
+            if (signalOverlay) signalOverlay.classList.add('hidden');
+            audio.playLockOn();
+            addLog(`📡 RADAR SIGNAL REBOOTED! Telemetry feed restored in Sector-07.`, 'success');
+          }
+        }
+      }
 
       const prevSweep = state.sweepAngle;
       state.sweepAngle = (state.sweepAngle + cfg.sweepSpeed * dt) % (Math.PI * 2);
@@ -2703,6 +2762,12 @@
       state.lastSpawnTime = performance.now();
       state.lastWaveTime = performance.now();
       state.lastHijackTime = performance.now();
+      state.signalLost = false;
+      state.signalLostElapsedMs = 0;
+      state.lastSignalLossRollTime = 0;
+      state.lastSignalRebootRollTime = 0;
+      const signalOverlay = document.getElementById('signalLostOverlay');
+      if (signalOverlay) signalOverlay.classList.add('hidden');
 
       AIRFIELDS.forEach(p => {
         p.owner = 'FRIENDLY';
@@ -2752,7 +2817,7 @@
     }
 
     canvas.addEventListener('mousemove', e => {
-      if (state.paused || state.gameOver) return;
+      if (state.paused || state.gameOver || state.signalLost) return;
       const hit = findDroneAtPointer(e.clientX, e.clientY);
       if (hit) {
         state.hoveredDroneId = hit.id;
@@ -2792,7 +2857,7 @@
     }
 
     canvas.addEventListener('click', e => {
-      if (state.paused || state.gameOver) return;
+      if (state.paused || state.gameOver || state.signalLost) return;
       if (e.shiftKey && state.selectedDroneId) {
         assignCustomVectorAtPointer(e.clientX, e.clientY);
         return;
@@ -2911,10 +2976,57 @@
           target.customHeading = Math.atan2(target.y, target.x);
           target.directive = 'DIVERTING OUT OF SECTOR';
           addLog(`↪️ ${target.serial} diverting out of Sector-07 perimeter`, 'info');
-          refreshTargetDetailsPanel();
-        }
-      }
-    });
+      refreshTargetDetailsPanel();
+    }
+  }
+});
+
+// Manual Signal Loss & Reboot toggle handler
+function toggleSignalLoss(forceState = null) {
+  if (state.gameOver) return;
+  const nextLost = forceState !== null ? forceState : !state.signalLost;
+  state.signalLost = nextLost;
+  state.signalLostElapsedMs = 0;
+  state.lastSignalRebootRollTime = performance.now();
+
+  const signalOverlay = document.getElementById('signalLostOverlay');
+  const signalTimerEl = document.getElementById('signalLostTimerText');
+  const btn = document.getElementById('signalLossToggleBtn');
+  const icon = document.getElementById('signalLossIcon');
+  const label = document.getElementById('signalLossLabel');
+
+  if (state.signalLost) {
+    state.hoveredDroneId = null;
+    hideHoverTooltip();
+    if (signalOverlay) signalOverlay.classList.remove('hidden');
+    if (signalTimerEl) signalTimerEl.textContent = 'OFFLINE: MANUAL TELEMETRY CUT';
+    if (btn) {
+      btn.classList.remove('border-rose-500/40', 'bg-black/60', 'text-rose-200');
+      btn.classList.add('border-emerald-400', 'bg-emerald-950/80', 'text-emerald-200');
+    }
+    if (icon) icon.textContent = '📡';
+    if (label) label.textContent = 'REBOOT RADAR';
+    audio.playHijackGlitch();
+    addLog('📵 TELEMETRY CUT: Radar signal manually dropped — click REBOOT RADAR to restore.', 'danger');
+  } else {
+    if (signalOverlay) signalOverlay.classList.add('hidden');
+    if (btn) {
+      btn.classList.add('border-rose-500/40', 'bg-black/60', 'text-rose-200');
+      btn.classList.remove('border-emerald-400', 'bg-emerald-950/80', 'text-emerald-200');
+    }
+    if (icon) icon.textContent = '📵';
+    if (label) label.textContent = 'SIGNAL LOSS';
+    audio.playLockOn();
+    addLog('📡 SYSTEM REBOOTED: Radar telemetry restored in Sector-07.', 'success');
+  }
+}
+
+document.getElementById('signalLossToggleBtn').addEventListener('click', () => toggleSignalLoss());
+
+document.getElementById('clearLockBtn').addEventListener('click', () => {
+  state.selectedDroneId = null;
+  refreshTargetDetailsPanel();
+});
 
     document.getElementById('clearLockBtn').addEventListener('click', () => {
       state.selectedDroneId = null;
@@ -2977,7 +3089,11 @@
       const dtMs = Math.min(100, Math.max(0, now - state.lastFrameTime));
       state.lastFrameTime = now;
       updateSimulation(dtMs);
-      renderRadar();
+      if (!state.signalLost) {
+        renderRadar();
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
       requestAnimationFrame(animationLoop);
     }
 
